@@ -49,7 +49,7 @@ async function initDomestic(){
   $("domesticCategory").innerHTML=domesticCatalog.map(c=>'<option value="'+safeText(c.id)+'">'+safeText(c.name)+'</option>').join("");
   $("domesticSources").innerHTML=domesticCatalog.map(c=>'<p><b>'+safeText(c.name)+':</b> '+(c.sources||[]).map(x=>'<a href="'+safeText(x.url)+'" target="_blank" rel="noopener">'+safeText(x.name)+'</a> <span class="muted">('+safeText(x.status)+')</span>').join(" · ")+'</p>').join("");
   const live=j.sourceChecks||[];
-  $("domesticStatus").textContent="NEXT82 · "+domesticCatalog.length+" nhóm hàng hóa · "+live.filter(x=>x.status==="LIVE_UNDATED").length+" nguồn tự động có dữ liệu; các nguồn còn lại đang chờ bộ kết nối xác thực.";
+  $("domesticStatus").textContent="NEXT82 · "+domesticCatalog.length+" nhóm hàng hóa · "+live.filter(x=>x.status==="LIVE"||x.status==="LIVE_UNDATED").length+" nguồn tự động có dữ liệu; các nguồn còn lại đang chờ bộ kết nối xác thực.";
   renderDomestic();
  }catch(e){$("domesticStatus").textContent="Không tải được danh mục nội địa: "+e.message;}
 }
