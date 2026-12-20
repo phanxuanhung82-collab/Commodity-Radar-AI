@@ -91,7 +91,6 @@ async function load(){
  const results=await Promise.allSettled([fetchJson("/api/radar?years=5",28000),fetchJson("/api/fx",12000)]);
  if(results[0].status==="fulfilled"){
   market=results[0].value;
-  render();
  }else{
   const why=results[0].reason?.name==="AbortError"?"Quá thời gian chờ máy chủ giá (28 giây).":(results[0].reason?.message||"Không tải được dữ liệu giá.");
   $("status").textContent="LỖI DỮ LIỆU GIÁ: "+why+" Nhấn ↻ để thử lại.";
@@ -104,7 +103,7 @@ async function load(){
  }else{
   fx=null;$("fxstatus").textContent=results[1].reason?.name==="AbortError"?"Tỷ giá USD/VND quá thời gian chờ.":"Tỷ giá USD/VND chưa tải được.";
  }
- if(market&&results[0].status==="fulfilled"&&results[1].status!=="fulfilled")render();
+ if(market&&results[0].status==="fulfilled")render();
 }
 let chartZoom=1,chartBaseBars=90;const intradayCache={};
 function detectClassicPatterns(rows){const n=rows.length;if(n<35)return [];const highs=rows.map(x=>x.high),lows=rows.map(x=>x.low),vols=rows.map(x=>Number(x.volume)||0),last=rows[n-1].close;const piv=(a,type)=>{const out=[];for(let i=2;i<a.length-2;i++){const v=a[i],ok=type==="H"?v>=a[i-1]&&v>a[i-2]&&v>=a[i+1]&&v>a[i+2]:v<=a[i-1]&&v<a[i-2]&&v<=a[i+1]&&v<a[i+2];if(ok)out.push({i,v});}return out;};const H=piv(highs,"H"),L=piv(lows,"L"),out=[],near=(a,b,p=.035)=>Math.abs(a-b)/Math.max(Math.abs(a),Math.abs(b))<=p,volAvg=(a,b)=>{const x=vols.slice(a,b+1);return x.length?x.reduce((s,v)=>s+v,0)/x.length:0;},add=(name,state,detail)=>out.push({name,state,detail}),recentL=L.filter(x=>x.i>=n-65),recentH=H.filter(x=>x.i>=n-65);
