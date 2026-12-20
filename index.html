@@ -16,7 +16,7 @@
 <section id="chartbox" class="chartbox"><div class="charthead"><h2 id="charttitle">Biểu đồ nến</h2><button id="homechart">⌂ Danh sách</button><select id="interval" aria-label="Khung nến"><option value="1D">Nến 1D</option><option value="1W">Nến 1W</option><option value="1M">Nến 1M</option><option value="4h">Nến 4H</option><option value="1h">Nến 1H</option><option value="15m">Nến 15P</option><option value="5m">Nến 5P</option><option value="1m">Nến 1P</option></select><select id="range" aria-label="Khoảng xem"><option value="63" selected>3 tháng</option><option value="126">6 tháng</option><option value="252">1 năm</option><option value="756">3 năm</option><option value="1260">5 năm</option><option value="all">Toàn bộ</option></select><button id="zoomout" aria-label="Thu nhỏ">−</button><button id="zoomin" aria-label="Phóng to">+</button><button id="fitchart">Vừa màn hình</button><button id="fullscreenchart">⛶</button><button id="closechart">×</button></div><div class="modebar"><b>Chế độ chỉ báo miễn phí</b><select id="indicatorMode"><option value="basic">Cơ bản</option><option value="advanced">Nâng cao</option><option value="pro">Chuyên nghiệp</option></select><span id="modeHint">EMA · RSI · MACD</span></div>
 <div class="indicatorbar">
 <label><input type="checkbox" id="ema9" checked> EMA9</label><label><input type="checkbox" id="ema21" checked> EMA21</label><label><input type="checkbox" id="ema50"> EMA50</label><label><input type="checkbox" id="ema200"> EMA200</label><label><input type="checkbox" id="bb20"> Bollinger</label><label><input type="checkbox" id="ichimoku"> Ichimoku</label><label><input type="checkbox" id="macd"> MACD</label><label><input type="checkbox" id="rsi14" checked> RSI14</label><label><input type="checkbox" id="vwap"> VWAP</label><label><input type="checkbox" id="obv"> OBV</label><label><input type="checkbox" id="atr14"> ATR14</label><label><input type="checkbox" id="cci20"> CCI20</label><label><input type="checkbox" id="adx14"> ADX14</label><label><input type="checkbox" id="mfi14"> MFI14</label><label><input type="checkbox" id="vp24"> Volume Profile</label></div><div class="signalbox" id="signalbox"><div class="signalhead"><b>Tín hiệu kỹ thuật</b><span id="signalSummary">Chờ dữ liệu</span></div><div class="signalgrid"><div><small>EMA 9/21</small><b id="emaSignal">—</b></div><div><small>MACD</small><b id="macdSignal">—</b></div><div><small>RSI14</small><b id="rsiSignal">—</b></div><div><small>Xu hướng tổng hợp</small><b id="overallSignal">—</b></div></div><div class="signalsettings"><label>RSI quá bán <input id="rsiLow" type="number" min="5" max="45" value="30"></label><label>RSI quá mua <input id="rsiHigh" type="number" min="55" max="95" value="70"></label><label><input id="signalAlerts" type="checkbox"> Hiện cảnh báo tín hiệu mới</label></div><small id="signalNote">Tín hiệu chỉ hỗ trợ quan sát, không phải khuyến nghị mua/bán.</small></div><div class="patternbox"><div class="signalhead"><b>Mô hình giá kinh điển</b><span id="patternSummary">Đang chờ dữ liệu</span></div><div id="patternResults" class="patternmuted">Chọn mã hàng hóa để quét VCP, hai đáy/đỉnh và vai–đầu–vai.</div><small class="patternmuted">Nhận diện định lượng sơ bộ từ OHLC; cần xác nhận bằng khối lượng, bối cảnh xu hướng và phá vỡ neckline/điểm pivot.</small></div><div class="chartwrap"><canvas id="chart" width="1200" height="620"></canvas></div><div class="chartnote" id="chartnote">Chọn một mặt hàng trong danh sách để xem biểu đồ nến.</div></section>
-<div class="foot">Giá futures liên tục, dữ liệu cuối ngày (không phải báo giá realtime). Giá quy đổi VND/kg hoặc VND/lít là tham khảo theo tỷ giá USD/VND tham chiếu, chưa gồm phí, thuế, vận chuyển và chênh lệch chất lượng. Một số hợp đồng không có quy đổi phù hợp sẽ hiển thị giá gốc.</div>
+<div class="foot">Giá futures quốc tế, dữ liệu cuối ngày (không phải báo giá realtime). Cột quy đổi là giá hợp đồng quốc tế quy đổi toán học sang VND/lượng, VND/kg hoặc VND/lít theo tỷ giá USD/VND tham chiếu; KHÔNG phải giá giao dịch nội địa Việt Nam, không phải giá mua/bán của doanh nghiệp. Chưa gồm thuế, phí, vận chuyển, premium/discount, chất lượng và khác biệt quy cách hợp đồng. Hợp đồng không có hệ số quy đổi phù hợp sẽ không hiển thị giá quy đổi.</div>
 <script>
 const $=id=>document.getElementById(id);
 let market=null,fx=null,activeCat="all",selected=null;
@@ -34,7 +34,7 @@ const assets={
 "CT=F":{cat:"softs",name:"Bông",exchange:"ICE",unit:"cent/pound",scale:.01,kg:.45359237},
 "OJ=F":{cat:"softs",name:"Nước cam",exchange:"ICE",unit:"cent/pound",scale:.01,kg:.45359237},
 "GC=F":{cat:"metals",name:"Vàng",exchange:"COMEX",unit:"USD/troy oz",scale:1,kg:.0311034768},
-"SI=F":{cat:"metals",name:"Bạc",exchange:"COMEX",unit:"cent/troy oz",scale:.01,kg:.0311034768},
+"SI=F":{cat:"metals",name:"Bạc",exchange:"COMEX",unit:"USD/troy oz",scale:1,kg:.0311034768},
 "HG=F":{cat:"metals",name:"Đồng",exchange:"COMEX",unit:"cent/pound",scale:.01,kg:.45359237},
 "PL=F":{cat:"metals",name:"Bạch kim",exchange:"NYMEX",unit:"USD/troy oz",scale:1,kg:.0311034768},
 "PA=F":{cat:"metals",name:"Palladium",exchange:"NYMEX",unit:"USD/troy oz",scale:1,kg:.0311034768},
@@ -50,8 +50,10 @@ const assets={
 };
 function converted(symbol,price){
  const a=assets[symbol];if(!a||!fx?.rate||!Number.isFinite(price))return null;
- if(a.kg)return {value:price*(a.scale||1)*fx.rate/a.kg,unit:"đ/kg"};
- if(a.liters)return {value:price*(a.scale||1)*fx.rate/a.liters,unit:"đ/lít"};
+ const usd=price*(a.scale??1)*fx.rate;
+ if(symbol==="GC=F")return {value:usd/31.1034768*37.5,unit:"đ/lượng",basis:"Futures quốc tế quy đổi lý thuyết"};
+ if(a.kg)return {value:usd/a.kg,unit:"đ/kg",basis:"Futures quốc tế quy đổi lý thuyết"};
+ if(a.liters)return {value:usd/a.liters,unit:"đ/lít",basis:"Futures quốc tế quy đổi lý thuyết"};
  return null;
 }
 function filteredRows(){
