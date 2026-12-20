@@ -1,12 +1,12 @@
 const SOURCE = "https://dataset.aethereal.top/files/commodity-prices.csv";
 const SOURCE_PLAN = [
-{id:"iron-ore",provider:"SGX / Portara",reference:"FEF",url:"https://portaracqg.com/futures/day/fef",access:"PAID_DATASET",status:"LICENSE_REQUIRED"},
-{id:"robusta",provider:"ICE / Portara",reference:"RC",url:"https://www.ice.com/products/37089079",access:"EXCHANGE_DATA_OR_PAID_VENDOR",status:"LICENSE_REQUIRED"},
-{id:"white-sugar",provider:"ICE Europe / vendor mapping required",reference:"QW",url:null,access:"NOT_VERIFIED",status:"SOURCE_NOT_VERIFIED"},
-{id:"palm-oil",provider:"Bursa Malaysia / Portara",reference:"MPO",url:"https://portaracqg.com/futures/day/mpo",access:"PAID_DATASET",status:"LICENSE_REQUIRED"},
-{id:"rubber-rss3",provider:"SGX SICOM",reference:"RT",url:"https://www.sgx.com/research-education/derivatives",access:"EXCHANGE_HISTORICAL_SETTLEMENT",status:"ACCESS_WINDOW_LIMITED"},
-{id:"rubber-tsr20",provider:"SGX SICOM",reference:"TF",url:"https://www.sgx.com/research-education/derivatives",access:"EXCHANGE_HISTORICAL_SETTLEMENT",status:"ACCESS_WINDOW_LIMITED"}
-];
+{id:"iron-ore",provider:"World Bank Pink Sheet / SGX / Portara",reference:"Iron ore 62% Fe spot (USD/dmtu); SGX FEF is separate",url:"https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx",access:"FREE_OFFICIAL_MONTHLY_XLSX",status:"SOURCE_VERIFIED_PARSER_PENDING",latestReferencePeriod:"2026-11"},
+{id:"robusta",provider:"World Bank Pink Sheet / ICO indicator",reference:"Coffee, Robusta (USD/kg); not ICE RC futures",url:"https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx",access:"FREE_OFFICIAL_MONTHLY_XLSX",status:"SOURCE_VERIFIED_PARSER_PENDING",latestReferencePeriod:"2026-11"},
+{id:"white-sugar",provider:"World Bank Pink Sheet",reference:"Sugar EU (USD/kg); not ICE White Sugar futures",url:"https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx",access:"FREE_OFFICIAL_MONTHLY_XLSX",status:"SOURCE_VERIFIED_PARSER_PENDING",latestReferencePeriod:"2026-11"},
+{id:"palm-oil",provider:"World Bank Pink Sheet",reference:"Palm oil Malaysia (USD/t); not BMD MPO futures",url:"https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx",access:"FREE_OFFICIAL_MONTHLY_XLSX",status:"SOURCE_VERIFIED_PARSER_PENDING",latestReferencePeriod:"2026-11"},
+{id:"rubber-rss3",provider:"World Bank Pink Sheet",reference:"Rubber RSS3 (USD/kg); reference cash price, not SGX futures",url:"https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx",access:"FREE_OFFICIAL_MONTHLY_XLSX",status:"SOURCE_VERIFIED_PARSER_PENDING",latestReferencePeriod:"2026-11"},
+{id:"rubber-tsr20",provider:"World Bank Pink Sheet",reference:"Rubber TSR20 (USD/kg); reference cash price, not SGX futures",url:"https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx",access:"FREE_OFFICIAL_MONTHLY_XLSX",status:"SOURCE_VERIFIED_PARSER_PENDING",latestReferencePeriod:"2026-11"}
+]
 const CATALOG = [
 { id:"corn",name:"Ngô",category:"Nông sản",exchange:"CBOT",unit:"cent/giạ",symbol:"ZC=F" },
 { id:"soybeans",name:"Đậu tương",category:"Nông sản",exchange:"CBOT",unit:"cent/giạ",symbol:"ZS=F" },
