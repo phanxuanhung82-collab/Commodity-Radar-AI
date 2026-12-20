@@ -71,7 +71,7 @@ function render(){
    const cv=converted(x.symbol,last);
    const change=Number.isFinite(chg)?(chg>=0?"+":"")+fmt(chg,2)+"%":"—";
    const date=x.latest?.date||"Chưa có dữ liệu";
-   return '<button class="item" data-symbol="'+x.symbol+'"><div><div class="iname">'+a.name+' <span class="sub" style="display:inline-block;margin-left:5px">'+x.symbol+'</span></div><div class="sub">● '+a.exchange+' · '+a.unit+' · '+date+'</div></div><div class="price">'+(Number.isFinite(last)?'<div class="last '+(chg<0?'red':'')+'">'+fmt(last)+'</div>':'<div class="last nodata">—</div>')+'<span class="change '+(chg<0?'neg':'')+'">'+change+'</span></div><div class="local">'+(cv?fmt(cv.value,0):'—')+'<small>'+(cv?cv.unit:'chưa quy đổi')+'</small></div></button>';
+   return '<button class="item" data-symbol="'+x.symbol+'"><div><div class="iname">'+a.name+' <span class="sub" style="display:inline-block;margin-left:5px">'+x.symbol+'</span></div><div class="sub">● '+a.exchange+' · '+a.unit+' · '+date+'</div></div><div class="price">'+(Number.isFinite(last)?'<div class="last '+(chg<0?'red':'')+'">'+fmt(last)+'</div>':'<div class="last nodata">—</div>')+'<span class="change '+(chg<0?'neg':'')+'">'+change+'</span></div><div class="local">'+(cv?fmt(cv.value,0):'—')+'<small>'+(cv?cv.unit:'chưa quy đổi')+'</small><span class="chartlink">▥ Biểu đồ</span></div></button>';
   }).join("");
  }
  $("list").innerHTML=out||'<div class="status">Không tìm thấy mặt hàng phù hợp.</div>';
