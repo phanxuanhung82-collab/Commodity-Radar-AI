@@ -85,15 +85,26 @@ function render(){
  $("updated").textContent=market?.updatedAt?new Date(market.updatedAt).toLocaleDateString("vi-VN"):"—";
 }
 async function load(){
- $("status").textContent="Đang tải dữ liệu giá cuối ngày…";
- try{
-  const [mr,fr]=await Promise.all([fetch("/api/radar?years=5",{cache:"no-store"}),fetch("/api/fx",{cache:"no-store"})]);
-  const mj=await mr.json();if(!mr.ok||!mj.ok)throw Error(mj.error||"Không tải được giá futures");
-  market=mj;
-  if(fr.ok){const fj=await fr.json();if(fj.ok)fx=fj;}
-  $("fxstatus").innerHTML=fx?'USD/VND <b>'+fmt(fx.rate,0)+'</b> · tỷ giá tham chiếu':'USD/VND chưa có dữ liệu';
+ $("status").textContent="Đang tải dữ liệu giá cuối ngày…";$("status").classList.remove("error");
+ $("fxstatus").textContent="Đang tải tỷ giá USD/VND…";$("movers").textContent="Đang tổng hợp biến động hàng hóa…";
+ const fetchJson=async(url,ms)=>{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),ms);try{const r=await fetch(url,{cache:"no-store",signal:controller.signal});const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||("HTTP "+r.status));return j;}finally{clearTimeout(timer);}};
+ const results=await Promise.allSettled([fetchJson("/api/radar?years=5",28000),fetchJson("/api/fx",12000)]);
+ if(results[0].status==="fulfilled"){
+  market=results[0].value;
   render();
- }catch(e){$("status").textContent="Lỗi tải dữ liệu: "+e.message;$("status").classList.add("error");}
+ }else{
+  const why=results[0].reason?.name==="AbortError"?"Quá thời gian chờ máy chủ giá (28 giây).":(results[0].reason?.message||"Không tải được dữ liệu giá.");
+  $("status").textContent="LỖI DỮ LIỆU GIÁ: "+why+" Nhấn ↻ để thử lại.";
+  $("status").classList.add("error");
+  $("list").innerHTML='<div class="status error">Nguồn giá hàng hóa chưa phản hồi. Không hiển thị số liệu thay thế.</div>';
+  $("movers").textContent="Chưa có dữ liệu để tổng hợp.";
+ }
+ if(results[1].status==="fulfilled"){
+  fx=results[1].value;$("fxstatus").innerHTML='USD/VND <b>'+fmt(fx.rate,0)+'</b> · tỷ giá tham chiếu';
+ }else{
+  fx=null;$("fxstatus").textContent=results[1].reason?.name==="AbortError"?"Tỷ giá USD/VND quá thời gian chờ.":"Tỷ giá USD/VND chưa tải được.";
+ }
+ if(market&&results[0].status==="fulfilled"&&results[1].status!=="fulfilled")render();
 }
 let chartZoom=1,chartBaseBars=90;const intradayCache={};
 function detectClassicPatterns(rows){const n=rows.length;if(n<35)return [];const highs=rows.map(x=>x.high),lows=rows.map(x=>x.low),vols=rows.map(x=>Number(x.volume)||0),last=rows[n-1].close;const piv=(a,type)=>{const out=[];for(let i=2;i<a.length-2;i++){const v=a[i],ok=type==="H"?v>=a[i-1]&&v>a[i-2]&&v>=a[i+1]&&v>a[i+2]:v<=a[i-1]&&v<a[i-2]&&v<=a[i+1]&&v<a[i+2];if(ok)out.push({i,v});}return out;};const H=piv(highs,"H"),L=piv(lows,"L"),out=[],near=(a,b,p=.035)=>Math.abs(a-b)/Math.max(Math.abs(a),Math.abs(b))<=p,volAvg=(a,b)=>{const x=vols.slice(a,b+1);return x.length?x.reduce((s,v)=>s+v,0)/x.length:0;},add=(name,state,detail)=>out.push({name,state,detail}),recentL=L.filter(x=>x.i>=n-65),recentH=H.filter(x=>x.i>=n-65);
