@@ -1,17 +1,17 @@
 const SOURCE = "https://dataset.aethereal.top/files/commodity-prices.csv";
 const WORLD_BANK_XLSX = "https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx";
 const WORLD_BANK_MATCHERS = {
-  "iron-ore": h => /iron\\s*ore/i.test(h),
+  "iron-ore": h => /iron\s*ore/i.test(h),
   "robusta": h => /coffee.*robusta|robusta.*coffee/i.test(h),
   "white-sugar": h => /sugar.*eu|eu.*sugar/i.test(h),
-  "palm-oil": h => /palm\\s*oil/i.test(h),
+  "palm-oil": h => /palm\s*oil/i.test(h),
   "rubber-rss3": h => /rubber.*rss3|rss3.*rubber/i.test(h),
-  "rubber-tsr20": h => /rubber.*tsr\\s*20|tsr\\s*20.*rubber/i.test(h)
+  "rubber-tsr20": h => /rubber.*tsr\s*20|tsr\s*20.*rubber/i.test(h)
 };
 function parseWorldBankWorkbook(buffer, cutoff) {
   const XLSX = require("xlsx");
   const wb = XLSX.read(buffer, {type:"buffer", cellDates:false});
-  const sheetName = wb.SheetNames.find(n => /monthly\\s+prices/i.test(n));
+  const sheetName = wb.SheetNames.find(n => /monthly\s+prices/i.test(n));
   if (!sheetName) throw new Error("World Bank workbook thiếu sheet Monthly Prices; sheets="+JSON.stringify(wb.SheetNames)+"; workbook bytes="+buffer.length);
   const matrix = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], {header:1, raw:true, defval:null});
   if (matrix.length < 8) throw new Error("World Bank Monthly Prices không đủ dòng");
@@ -35,7 +35,7 @@ function parseWorldBankWorkbook(buffer, cutoff) {
     const history=[];
     for (let r=6;r<matrix.length;r++) {
       const row=matrix[r]||[], rawDate=String(row[dateCol]??row[0]??"").trim();
-      const match=rawDate.match(/^(\\d{4})M(\\d{2})$/i);
+      const match=rawDate.match(/^(\d{4})M(\d{2})$/i);
       if(!match) continue;
       const date=match[1]+"-"+match[2]+"-01";
       if(Date.parse(date+"T00:00:00Z")<cutoff.getTime()) continue;
