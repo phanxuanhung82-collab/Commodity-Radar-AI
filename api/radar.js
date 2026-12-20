@@ -12,7 +12,7 @@ function parseWorldBankWorkbook(buffer, cutoff) {
   const XLSX = require("xlsx");
   const wb = XLSX.read(buffer, {type:"buffer", cellDates:false});
   const sheetName = wb.SheetNames.find(n => /monthly\\s+prices/i.test(n));
-  if (!sheetName) throw new Error("World Bank workbook thiếu sheet Monthly Prices");
+  if (!sheetName) throw new Error("World Bank workbook thiếu sheet Monthly Prices; sheets="+JSON.stringify(wb.SheetNames)+"; workbook bytes="+buffer.length);
   const matrix = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], {header:1, raw:true, defval:null});
   if (matrix.length < 8) throw new Error("World Bank Monthly Prices không đủ dòng");
   const headers = matrix[4] || [], units = matrix[5] || [];
