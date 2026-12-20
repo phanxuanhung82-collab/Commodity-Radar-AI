@@ -23,7 +23,7 @@ async function rubberFactoryQuote(){
     const r=await fetch(url,{signal:AbortSignal.timeout(9000),headers:{"User-Agent":"Mozilla/5.0 CommodityRadarAI/1.0"}});
     if(!r.ok)throw new Error("HTTP "+r.status);
     const html=await r.text();
-    const match=html.match(/SVR CV 50[\\s\\S]{0,900}?([0-9]{1,3}(?:,[0-9]{3})+)\\s*₫\\s*\\/\\s*Ton/i);
+    const match=html.match(/SVR CV 50[\s\S]{0,900}?([0-9]{1,3}(?:,[0-9]{3})+)\s*₫\s*\/\s*Ton/i);
     if(!match)throw new Error("Không tìm thấy giá SVR CV 50 trong trang nguồn");
     const value=Number(match[1].replace(/,/g,""));
     return {category:"rubber",type:"factory",product:"SVR CV 50",value,currency:"VND",unit:"tonne",region:"Giá chào từ các công ty thành viên VRG",source:"Vietnam Rubber Group – Trade Portal",sourceUrl:url,observedAt:new Date().toISOString(),quoteDate:null,dateBasis:"retrieved_at",status:"LIVE_UNDATED",note:"Giá hiển thị trên cổng giao dịch; trang không xác nhận ngày hiệu lực. Không phải giá mủ nước thu mua tại vườn."};
