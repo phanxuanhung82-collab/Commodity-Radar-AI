@@ -95,10 +95,11 @@ async function fetchUsdVndRate(){
  const response=await fetch(VCB_XML_URL,{headers:{"User-Agent":"Mozilla/5.0 CommodityRadarAI/1.0"},signal:AbortSignal.timeout(10000)});
  if(!response.ok)throw new Error("Vietcombank FX HTTP "+response.status);
  const xml=await response.text();
- const dateMatch=xml.match(/<DateTime>([^<]+)<\\/DateTime>/i);
- const row=xml.match(/<Exrate\\b(?=[^>]*CurrencyCode=["']USD["'])[^>]*>/i);
+ const dateMatch=xml.match(/<DateTime>([^<]+)<\/DateTime>/i);
+ const row=xml.match(/<Exrate\b(?=[^>]*CurrencyCode=["']USD["'])[^>]*>/i);
  if(!dateMatch||!row)throw new Error("Vietcombank XML thiếu ngày cập nhật hoặc USD");
- const attr=name=>{const m=row[0].match(new RegExp(name+"=[\\"']([^\\"']+)[\\"']","i"));return m?Number(m[1].replace(/,/g,"")):NaN;};
+ const attrs={};for(const m of row[0].matchAll(/([A-Za-z]+)="([^"]*)"/g))attrs[m[1]]=m[2];
+ const attr=name=>Number((attrs[name]||"").replace(/,/g,""));
  const cashBuy=attr("Buy"),transferBuy=attr("Transfer"),sell=attr("Sell");
  if(![cashBuy,transferBuy,sell].every(Number.isFinite)||cashBuy<=0||transferBuy<=0||sell<=0)throw new Error("Tỷ giá USD không hợp lệ");
  const stamp=dateMatch[1].trim(),parsed=Date.parse(stamp);
