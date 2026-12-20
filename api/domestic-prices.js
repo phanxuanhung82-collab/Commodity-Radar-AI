@@ -8,12 +8,12 @@ const SOURCES = {
   metals: [{name:"Sở Giao dịch hàng hóa Việt Nam (MXV)",url:"https://www.mxv.com.vn/",types:["factory","wholesale"],status:"SOURCE_ONLY"},{name:"CME Group",url:"https://www.cmegroup.com/markets/metals.html",types:["futures"],status:"SOURCE_ONLY"}]
 };
 const CATEGORIES = [
-  {id:"coffee",name:"Cà phê",unit:"VND/kg",types:["purchase","factory","retail","futures"],international:["KC=F","RC=F"]},
-  {id:"rubber",name:"Cao su",unit:"VND/kg hoặc VND/tấn",types:["purchase","factory","retail","futures"],international:["TR=F"]},
+  {id:"coffee",name:"Cà phê",unit:"VND/kg",types:["purchase","factory","retail","futures"],international:["KC=F"]},
+  {id:"rubber",name:"Cao su",unit:"VND/kg hoặc VND/tấn",types:["purchase","factory","retail","futures"],international:[]},
   {id:"sugar",name:"Đường",unit:"VND/kg hoặc VND/tấn",types:["purchase","factory","retail","futures"],international:["SB=F"]},
-  {id:"steel",name:"Thép",unit:"VND/kg hoặc VND/tấn",types:["purchase","factory","retail","futures"],international:["HRC=F"]},
+  {id:"steel",name:"Thép",unit:"VND/kg hoặc VND/tấn",types:["purchase","factory","retail","futures"],international:[]},
   {id:"oil",name:"Dầu",unit:"VND/lít hoặc VND/tấn",types:["purchase","factory","retail","futures"],international:["CL=F","BZ=F"]},
-  {id:"fertilizer",name:"Phân bón",unit:"VND/bao, VND/kg hoặc VND/tấn",types:["purchase","factory","retail","futures"],international:["UREA","DAP"]},
+  {id:"fertilizer",name:"Phân bón",unit:"VND/bao, VND/kg hoặc VND/tấn",types:["purchase","factory","retail","futures"],international:[]},
   {id:"metals",name:"Kim loại",unit:"VND/lượng, VND/kg hoặc VND/tấn",types:["purchase","factory","retail","futures"],international:["GC=F","SI=F","HG=F","PL=F","PA=F"]}
 ];
 const TYPE_LABELS={purchase:"Giá thu mua",factory:"Giá tại nhà máy",retail:"Giá bán lẻ",futures:"Giá futures quốc tế"};
