@@ -105,14 +105,14 @@ function aggregateHistory(history,tf){
 function drawChart(){
  if(!selected||!market)return;
  const x=market.instruments.find(a=>a.symbol===selected);if(!x?.history?.length){$("chartnote").textContent="Chưa có dữ liệu OHLC để vẽ biểu đồ nến cho mã này.";return;}
- const tf=$("range").value,all=aggregateHistory(x.history,tf);
- const period=tf==="1D"?1:tf==="1W"?5:tf==="1M"?22:tf==="3M"?63:tf==="6M"?126:tf==="1Y"?252:tf==="3Y"?756:tf==="5Y"?1260:all.length;
- const count=Math.max(20,Math.min(all.length,Math.round(period/chartZoom)));
+ const tf=$("interval").value,all=aggregateHistory(x.history,tf);
+ const range=$("range").value,period=range==="all"?all.length:Number(range),barsPerDay=tf==="1D"?1:tf==="1W"?5:22;
+ const count=Math.max(1,Math.min(all.length,Math.ceil(period/barsPerDay/chartZoom)));
  const hist=all.slice(-count),vals=hist.map(z=>z.close),opens=hist.map(z=>z.open),highs=hist.map(z=>z.high),lows=hist.map(z=>z.low);
  const c=$("chart"),ctx=c.getContext("2d"),w=c.width,h=c.height;
  const showRsi=$("rsi14").checked,priceTop=22,priceBottom=showRsi?Math.round(h*.72):h-46,rsiTop=showRsi?Math.round(h*.79):h,rsiBottom=h-22;
  const selectedMAs=[];if($("ema21").checked)selectedMAs.push({p:21,color:"#287fba"});if($("ema50").checked)selectedMAs.push({p:50,color:"#e09a32"});if($("ema200").checked)selectedMAs.push({p:200,color:"#8b65ad"});
- const closes=x.history.map(z=>z.close),series=selectedMAs.map(m=>({...m,values:emaSeries(closes,m.p)}));
+ const closes=hist.map(z=>z.close),series=selectedMAs.map(m=>({...m,values:emaSeries(closes,m.p)}));
  const maVals=series.flatMap(m=>m.values),min=Math.min(...lows,...maVals),max=Math.max(...highs,...maVals),span=max-min||1;
  const left=72,right=w-18,plotW=right-left,plotH=priceBottom-priceTop;
  ctx.clearRect(0,0,w,h);ctx.font="14px system-ui";ctx.lineWidth=1;
@@ -127,7 +127,7 @@ function drawChart(){
 function showChart(symbol){selected=symbol;chartZoom=1;const a=assets[selected]||{};$("charttitle").textContent=(a.name||selected)+" · "+selected;$("chartbox").classList.add("show");$("interval").value="1D";$("range").value="63";drawChart();$("chartbox").scrollIntoView({behavior:"smooth",block:"start"});}
 $("list").addEventListener("click",e=>{const b=e.target.closest("[data-symbol]");if(!b)return;showChart(b.dataset.symbol);});
 $("categories").addEventListener("click",e=>{const b=e.target.closest("[data-cat]");if(!b)return;activeCat=b.dataset.cat;document.querySelectorAll("[data-cat]").forEach(x=>x.classList.toggle("active",x===b));render();});
-$("search").addEventListener("input",render);$("refresh").addEventListener("click",load);$("range").addEventListener("change",()=>{chartZoom=1;drawChart();});$("interval").addEventListener("change",()=>{chartZoom=1;drawChart();});["ema21","ema50","ema200","rsi14"].forEach(id=>$(id).addEventListener("change",drawChart));$("zoomin").addEventListener("click",()=>{chartZoom=Math.min(12,chartZoom*1.5);drawChart();});$("zoomout").addEventListener("click",()=>{chartZoom=Math.max(.25,chartZoom/1.5);drawChart();});$("fitchart").addEventListener("click",()=>{chartZoom=1;drawChart();});$("homechart").addEventListener("click",()=>{$("chartbox").classList.remove("show","fullscreen");window.scrollTo({top:0,behavior:"smooth"});});$("closechart").addEventListener("click",()=>$("chartbox").classList.remove("show","fullscreen"));$("fullscreenchart").addEventListener("click",()=>{$("chartbox").classList.toggle("fullscreen");drawChart();});
+$("search").addEventListener("input",render);$("refresh").addEventListener("click",load);$("range").addEventListener("change",()=>{chartZoom=1;drawChart();});$("interval").addEventListener("change",()=>{chartZoom=1;drawChart();});$("interval").addEventListener("change",()=>{chartZoom=1;drawChart();});["ema21","ema50","ema200","rsi14"].forEach(id=>$(id).addEventListener("change",drawChart));$("zoomin").addEventListener("click",()=>{chartZoom=Math.min(12,chartZoom*1.5);drawChart();});$("zoomout").addEventListener("click",()=>{chartZoom=Math.max(.25,chartZoom/1.5);drawChart();});$("fitchart").addEventListener("click",()=>{chartZoom=1;drawChart();});$("homechart").addEventListener("click",()=>{$("chartbox").classList.remove("show","fullscreen");window.scrollTo({top:0,behavior:"smooth"});});$("closechart").addEventListener("click",()=>$("chartbox").classList.remove("show","fullscreen"));$("fullscreenchart").addEventListener("click",()=>{$("chartbox").classList.toggle("fullscreen");drawChart();});
 $("back").addEventListener("click",()=>{if(history.length>1)history.back();else window.scrollTo({top:0,behavior:"smooth"});});
 load();
 </script></body></html>
