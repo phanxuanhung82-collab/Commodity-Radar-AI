@@ -12,7 +12,7 @@
 <section class="highlight"><h2>✦ ĐIỂM NHẤN</h2><p id="movers">Đang tổng hợp biến động hàng hóa…</p><p id="highlow">—</p></section>
 <div id="list"></div>
 <div id="status" class="status">Đang tải dữ liệu giá cuối ngày…</div>
-<section id="chartbox" class="chartbox"><div class="charthead"><h2 id="charttitle">Biểu đồ nến</h2><button id="homechart">⌂ Danh sách</button><select id="interval" aria-label="Khung nến"><option value="1D">Nến 1D</option><option value="1W">Nến 1W</option><option value="1M">Nến 1M</option></select><select id="range" aria-label="Khoảng xem"><option value="63" selected>3 tháng</option><option value="126">6 tháng</option><option value="252">1 năm</option><option value="756">3 năm</option><option value="1260">5 năm</option><option value="all">Toàn bộ</option></select><button id="zoomout" aria-label="Thu nhỏ">−</button><button id="zoomin" aria-label="Phóng to">+</button><button id="fitchart">Vừa màn hình</button><button id="fullscreenchart">⛶</button><button id="closechart">×</button></div><div class="indicatorbar"><label><input type="checkbox" id="ema21" checked> EMA21</label><label><input type="checkbox" id="ema50" checked> EMA50</label><label><input type="checkbox" id="ema200"> EMA200</label><label><input type="checkbox" id="rsi14" checked> RSI14</label></div><div class="chartwrap"><canvas id="chart" width="1200" height="620"></canvas></div><div class="chartnote" id="chartnote">Chọn một mặt hàng trong danh sách để xem biểu đồ nến.</div></section>
+<section id="chartbox" class="chartbox"><div class="charthead"><h2 id="charttitle">Biểu đồ nến</h2><button id="homechart">⌂ Danh sách</button><select id="interval" aria-label="Khung nến"><option value="1D">Nến 1D</option><option value="1W">Nến 1W</option><option value="1M">Nến 1M</option><option value="4h">Nến 4H</option><option value="1h">Nến 1H</option><option value="15m">Nến 15P</option><option value="5m">Nến 5P</option><option value="1m">Nến 1P</option></select><select id="range" aria-label="Khoảng xem"><option value="63" selected>3 tháng</option><option value="126">6 tháng</option><option value="252">1 năm</option><option value="756">3 năm</option><option value="1260">5 năm</option><option value="all">Toàn bộ</option></select><button id="zoomout" aria-label="Thu nhỏ">−</button><button id="zoomin" aria-label="Phóng to">+</button><button id="fitchart">Vừa màn hình</button><button id="fullscreenchart">⛶</button><button id="closechart">×</button></div><div class="indicatorbar"><label><input type="checkbox" id="ema21" checked> EMA21</label><label><input type="checkbox" id="ema50" checked> EMA50</label><label><input type="checkbox" id="ema200"> EMA200</label><label><input type="checkbox" id="rsi14" checked> RSI14</label></div><div class="chartwrap"><canvas id="chart" width="1200" height="620"></canvas></div><div class="chartnote" id="chartnote">Chọn một mặt hàng trong danh sách để xem biểu đồ nến.</div></section>
 <div class="foot">Giá futures liên tục, dữ liệu cuối ngày (không phải báo giá realtime). Giá quy đổi VND/kg hoặc VND/lít là tham khảo theo tỷ giá USD/VND tham chiếu, chưa gồm phí, thuế, vận chuyển và chênh lệch chất lượng. Một số hợp đồng không có quy đổi phù hợp sẽ hiển thị giá gốc.</div>
 <script>
 const $=id=>document.getElementById(id);
@@ -71,7 +71,7 @@ function render(){
    const cv=converted(x.symbol,last);
    const change=Number.isFinite(chg)?(chg>=0?"+":"")+fmt(chg,2)+"%":"—";
    const date=x.latest?.date||"Chưa có dữ liệu";
-   return '<button class="item" data-symbol="'+x.symbol+'"><div><div class="iname">'+a.name+' <span class="sub" style="display:inline-block;margin-left:5px">'+x.symbol+'</span></div><div class="sub">● '+a.exchange+' · '+a.unit+' · '+date+'</div></div><div class="price">'+(Number.isFinite(last)?'<div class="last '+(chg<0?'red':'')+'">'+fmt(last)+'</div>':'<div class="last nodata">—</div>')+'<span class="change '+(chg<0?'neg':'')+'">'+change+'</span></div><div class="local">'+(cv?fmt(cv.value,0):'—')+'<small>'+(cv?cv.unit:'chưa quy đổi')+'</small><span class="chartlink">▥ Biểu đồ</span></div></button>';
+   return '<button class="item" data-symbol="'+x.symbol+'"><div><div class="iname">'+a.name+' <span class="sub" style="display:inline-block;margin-left:5px">'+x.symbol+'</span></div><div class="sub">● '+a.exchange+' · '+a.unit+' · '+date+'</div></div><div class="price">'+(Number.isFinite(last)?'<div class="last '+(chg<0?'red':'')+'">'+fmt(last)+'</div>':'<div class="last nodata">—</div>')+'<span class="change '+(chg<0?'neg':'')+'">'+change+'</span></div><div class="local">'+(cv?fmt(cv.value,0):'—')+'<small>'+(cv?cv.unit:(!Number.isFinite(last)?'chưa có giá nguồn':'không có quy đổi chuẩn'))+'</small><span class="chartlink">▥ Biểu đồ</span></div></button>';
   }).join("");
  }
  $("list").innerHTML=out||'<div class="status">Không tìm thấy mặt hàng phù hợp.</div>';
@@ -93,7 +93,7 @@ async function load(){
   render();
  }catch(e){$("status").textContent="Lỗi tải dữ liệu: "+e.message;$("status").classList.add("error");}
 }
-let chartZoom=1,chartBaseBars=90;
+let chartZoom=1,chartBaseBars=90;const intradayCache={};
 function emaSeries(values,period){const out=[];const k=2/(period+1);let e=null;for(const v of values){e=e===null?v:v*k+e*(1-k);out.push(e);}return out;}
 function rsiSeries(values,period=14){const out=Array(values.length).fill(null);if(values.length<=period)return out;let g=0,l=0;for(let i=1;i<=period;i++){const d=values[i]-values[i-1];g+=Math.max(d,0);l+=Math.max(-d,0);}g/=period;l/=period;out[period]=l===0?100:100-100/(1+g/l);for(let i=period+1;i<values.length;i++){const d=values[i]-values[i-1];g=(g*(period-1)+Math.max(d,0))/period;l=(l*(period-1)+Math.max(-d,0))/period;out[i]=l===0?100:100-100/(1+g/l);}return out;}
 function aggregateHistory(history,tf){
@@ -102,12 +102,26 @@ function aggregateHistory(history,tf){
  const out=[];for(const r of history){const key=bucket(r),last=out[out.length-1];if(!last||last.key!==key)out.push({key,date:r.date,open:r.open,high:r.high,low:r.low,close:r.close,volume:r.volume||0});else{last.high=Math.max(last.high,r.high);last.low=Math.min(last.low,r.low);last.close=r.close;last.volume+=r.volume||0;last.date=r.date;}}
  return out;
 }
-function drawChart(){
+async function drawChart(){
  if(!selected||!market)return;
- const x=market.instruments.find(a=>a.symbol===selected);if(!x?.history?.length){$("chartnote").textContent="Chưa có dữ liệu OHLC để vẽ biểu đồ nến cho mã này.";return;}
- const tf=$("interval").value,all=aggregateHistory(x.history,tf);
- const range=$("range").value,period=range==="all"?all.length:Number(range),barsPerDay=tf==="1D"?1:tf==="1W"?5:22;
- const count=Math.max(1,Math.min(all.length,Math.ceil(period/barsPerDay/chartZoom)));
+ const x=market.instruments.find(a=>a.symbol===selected);const tf=$("interval").value;let all=[],sourceNote="";
+ if(["4h","1h","15m","5m","1m"].includes(tf)){
+  const key=selected+"_"+tf;
+  try{
+   if(!intradayCache[key]||Date.now()-intradayCache[key].at>60000){
+    $("chartnote").textContent="Đang kết nối dữ liệu "+tf+"…";
+    const response=await fetch("/api/intraday?symbol="+encodeURIComponent(selected)+"&interval="+tf,{cache:"no-store"});
+    const payload=await response.json();if(!response.ok||!payload.ok)throw new Error(payload.error||"Nguồn không trả dữ liệu");
+    intradayCache[key]={at:Date.now(),candles:payload.candles,provider:payload.provider};
+   }
+   all=intradayCache[key].candles;sourceNote=" · nguồn "+intradayCache[key].provider;
+  }catch(e){$("chartnote").textContent="Chưa có dữ liệu "+tf+": "+e.message+". Chọn khung 1D/1W/1M để xem dữ liệu cuối ngày.";return;}
+ }else{
+  if(!x?.history?.length){$("chartnote").textContent="Nguồn chưa có dữ liệu OHLC cho mã này.";return;}
+  all=aggregateHistory(x.history,tf);
+ }
+ const range=$("range").value,period=range==="all"?all.length:Number(range);
+ const count=["4h","1h","15m","5m","1m"].includes(tf)?Math.min(all.length,Math.max(20,Math.round(180/chartZoom))):Math.max(1,Math.min(all.length,Math.ceil(period/(tf==="1D"?1:tf==="1W"?5:22)/chartZoom)));
  const hist=all.slice(-count),vals=hist.map(z=>z.close),opens=hist.map(z=>z.open),highs=hist.map(z=>z.high),lows=hist.map(z=>z.low);
  const c=$("chart"),ctx=c.getContext("2d"),w=c.width,h=c.height;
  const showRsi=$("rsi14").checked,priceTop=22,priceBottom=showRsi?Math.round(h*.72):h-46,rsiTop=showRsi?Math.round(h*.79):h,rsiBottom=h-22;
@@ -122,7 +136,7 @@ function drawChart(){
  series.forEach(m=>{ctx.strokeStyle=m.color;ctx.lineWidth=2;ctx.beginPath();m.values.forEach((v,i)=>{const px=left+(i+.5)*step,py=priceTop+(max-v)*plotH/span;i?ctx.lineTo(px,py):ctx.moveTo(px,py)});ctx.stroke();});
  const labels=[hist[0],hist[Math.floor(hist.length/2)],hist[hist.length-1]];ctx.fillStyle="#69737d";ctx.font="13px system-ui";ctx.fillText(labels[0].date,left,h-5);ctx.fillText(labels[1].date,w/2-35,h-5);ctx.fillText(labels[2].date,right-80,h-5);
  if(showRsi){const rr=rsiSeries(closes),rh=rsiBottom-rsiTop;ctx.fillStyle="#69737d";ctx.fillText("RSI 14",5,rsiTop+14);[30,50,70].forEach(v=>{const y=rsiTop+(100-v)*rh/100;ctx.strokeStyle=v===50?"#d8dde2":"#edf0f2";ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke();ctx.fillText(String(v),left-27,y+4);});ctx.strokeStyle="#8058ad";ctx.lineWidth=2;ctx.beginPath();let begun=false;rr.forEach((v,i)=>{if(v===null)return;const px=left+(i+.5)*step,py=rsiTop+(100-v)*rh/100;if(!begun){ctx.moveTo(px,py);begun=true;}else ctx.lineTo(px,py);});ctx.stroke();}
- $("chartnote").textContent=hist.length+" nến · "+hist[0].date+" → "+hist[hist.length-1].date+" · OHLC cuối ngày; khung 1W/1M được tổng hợp từ dữ liệu ngày · kéo nút +/- để zoom.";
+ $("chartnote").textContent=hist.length+" nến "+tf+" · "+hist[0].date+" → "+hist[hist.length-1].date+(sourceNote||" · OHLC cuối ngày")+". Kéo nút +/- để zoom.";
 }
 function showChart(symbol){selected=symbol;chartZoom=1;const a=assets[selected]||{};$("charttitle").textContent=(a.name||selected)+" · "+selected;$("chartbox").classList.add("show");$("interval").value="1D";$("range").value="63";drawChart();$("chartbox").scrollIntoView({behavior:"smooth",block:"start"});}
 $("list").addEventListener("click",e=>{const b=e.target.closest("[data-symbol]");if(!b)return;showChart(b.dataset.symbol);});
