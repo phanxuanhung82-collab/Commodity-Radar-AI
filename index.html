@@ -64,7 +64,7 @@ function filteredRows(){
 function renderDataHealth(){
  const items=market?.instruments||[],valid=items.filter(x=>x.rows>=200&&x.latest?.date),missing=items.filter(x=>!x.latest?.date),dates=valid.map(x=>x.latest.date).sort(),latest=dates.at(-1)||"—",oldest=dates[0]||"—";
  const today=new Date();today.setUTCHours(0,0,0,0);const latestDate=latest==="—"?null:new Date(latest+"T00:00:00Z"),age=latestDate?Math.floor((today-latestDate)/86400000):null,stale=valid.filter(x=>(today-new Date(x.latest.date+"T00:00:00Z"))/86400000>7).length,state=!valid.length?"healthbad":missing.length||stale?"healthwarn":"healthgood";
- $("datahealth").innerHTML='<b>SỨC KHỎE DỮ LIỆU</b> · <span class="'+state+'">'+(valid.length?'Có dữ liệu':'Chưa có dữ liệu')+'</span><br>Hợp đồng đủ lịch sử: <b>'+valid.length+'/'+items.length+'</b> · Thiếu dữ liệu: <b>'+missing.length+'</b> · Cũ hơn 7 ngày: <b>'+stale+'</b><br>Ngày mới nhất: <b>'+latest+'</b> · Cũ nhất trong nhóm có dữ liệu: '+oldest+' · Độ trễ: '+(age===null?'—':age+' ngày')+'<br>Nguồn giá: '+(market?.provider||'không rõ')+' · Cập nhật API: '+(market?.updatedAt?new Date(market.updatedAt).toLocaleString("vi-VN"):'—')+'<br><span class="patternmuted">Độ trễ tính theo ngày lịch; ngày nghỉ của sàn có thể làm số ngày tăng. Dữ liệu cuối ngày, không phải realtime.</span>';
+ const q=market?.qualitySummary||{};$("datahealth").innerHTML+'<br>Kiểm định OHLCV: lỗi OHLC <b>'+(q.invalidOHLC??"—")+'</b> · ngày trùng <b>'+(q.duplicateDates??"—")+'</b> · volume 0 <b>'+(q.zeroVolume??"—")+'</b> · biến động >20% <b>'+(q.largeDailyMove??"—")+'</b>';
 }
 function render(){
  renderDataHealth();
