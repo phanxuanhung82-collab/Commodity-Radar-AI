@@ -1,69 +1,111 @@
 <!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#10243d"><title>Commodity Radar AI</title>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><meta name="theme-color" content="#ffffff"><title>Commodity Radar AI</title>
 <style>
-:root{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#172033;background:#f2f5f9}*{box-sizing:border-box}body{margin:0;padding:14px;max-width:1200px;margin:auto}header{background:#10243d;color:white;padding:20px;border-radius:18px;margin-bottom:14px}h1{font-size:24px;margin:0 0 6px}p{line-height:1.5}.muted{color:#687386;font-size:13px}.toolbar,.metrics{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.panel{background:white;border:1px solid #dce3eb;border-radius:15px;padding:14px;margin:12px 0}.metric{background:#f0f5fb;border-radius:12px;padding:12px;flex:1;min-width:120px}.metric b{font-size:22px;display:block}button,select{font:inherit;padding:11px 14px;border-radius:10px;border:1px solid #d0d9e5;min-height:44px}button{background:#1769d2;color:white;border:0;font-weight:600}button:disabled{opacity:.5}table{width:100%;border-collapse:collapse;min-width:760px;font-size:14px}th,td{text-align:right;padding:10px 8px;border-bottom:1px solid #e8edf3;white-space:nowrap}th:first-child,td:first-child{text-align:left}th{background:#f2f6fa;position:sticky;top:0}.scroll{overflow:auto;max-width:100%}.up{color:#16834c;font-weight:700}.down{color:#b42318;font-weight:700}canvas{width:100%;height:300px;display:block}.status{padding:10px;background:#f0f5fb;border-radius:10px}.error{color:#b42318;background:#fff0f0}.tag{display:inline-block;padding:4px 8px;border-radius:8px;background:#e8f2ff;color:#1459a8;font-size:12px}.foot{font-size:12px;color:#6c7685}
+:root{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#252525;background:#f7f7f7}*{box-sizing:border-box}body{margin:0;max-width:760px;margin:auto;background:#fff;min-height:100vh}.top{height:66px;display:flex;align-items:center;gap:18px;padding:0 18px;border-bottom:1px solid #eee;position:sticky;top:0;background:#fff;z-index:5}.top button{border:0;background:none;font-size:28px;padding:4px 8px;color:#222}.top h1{font-size:22px;margin:0;flex:1}.search{margin:16px 18px 10px;display:flex;align-items:center;background:#f4f4f4;border-radius:14px;padding:0 14px}.search span{font-size:20px;color:#777}.search input{border:0;background:transparent;padding:14px 10px;font:inherit;width:100%;outline:0}.chips{display:flex;gap:9px;overflow:auto;padding:5px 18px 13px;scrollbar-width:none}.chips button{white-space:nowrap;border:1px solid #eee;border-radius:22px;background:#fff;padding:9px 17px;font:600 14px inherit;color:#333}.chips button.active{background:#222;color:#fff;border-color:#222}.fxline{display:flex;align-items:center;justify-content:space-between;padding:8px 20px 14px;color:#777;font-size:13px}.fxline b{color:#333}.highlight{margin:0 18px 14px;background:#f7f9fb;border-radius:15px;padding:15px 16px}.highlight h2{font-size:14px;color:#4385a5;margin:0 0 9px}.highlight p{margin:5px 0;font-size:14px;line-height:1.5}.green{color:#14834d;font-weight:700}.red{color:#c43c3c;font-weight:700}.sectionhead{padding:12px 20px;background:#fafafa;border-top:1px solid #eee;font-size:13px;font-weight:700;letter-spacing:.2px}.item{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:13px 18px;border:0;border-bottom:1px solid #f0f0f0;background:#fff;text-align:left;color:inherit;font:inherit}.item:active{background:#f6f8fa}.iname{font-size:16px;font-weight:650}.sub{font-size:12px;color:#777;margin-top:5px}.price{text-align:right;min-width:90px}.last{font-size:17px;font-weight:750;color:#13804b}.change{font-size:12px;background:#e7f5ed;color:#16784b;border-radius:6px;padding:4px 7px;margin-top:5px;display:inline-block;font-weight:700}.change.neg{background:#fbeaea;color:#bd3434}.local{text-align:right;min-width:85px;font-size:14px;font-weight:700}.local small{display:block;color:#777;font-weight:400;font-size:11px;margin-top:3px}.nodata{color:#999}.chartbox{display:none;padding:16px 18px 24px;border-top:8px solid #f6f6f6}.chartbox.show{display:block}.charthead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.charthead h2{font-size:18px;flex:1;margin:0}.charthead select,.charthead button{font:inherit;border:1px solid #ddd;border-radius:8px;padding:8px;background:#fff}.chartwrap{overflow:hidden;margin-top:14px}canvas{width:100%;height:250px;display:block}.chartnote{font-size:12px;color:#777;margin-top:8px}.status{padding:12px 18px;color:#777;font-size:12px}.error{color:#b42318}.foot{padding:12px 18px;color:#888;font-size:11px;line-height:1.5;border-top:1px solid #eee}
 </style></head><body>
-<header><h1>Commodity Radar AI</h1><div>Radar hàng hóa quốc tế · dữ liệu lịch sử 3–5 năm · chỉ báo kỹ thuật tự động</div><p class="muted" style="color:#cbd6e3">Tự động tải dữ liệu cuối ngày. Không yêu cầu nhập CSV thủ công.</p></header>
-<section class="panel"><div class="toolbar"><label for="years">Lịch sử:</label><select id="years"><option value="3">3 năm</option><option value="4">4 năm</option><option value="5" selected>5 năm</option></select><button id="refresh">Tải / Cập nhật dữ liệu</button><span id="status" class="status">Đang chờ tải dữ liệu…</span></div><p id="meta" class="muted">Nguồn: Aethereal Data · Yahoo Finance continuous futures · dữ liệu ngày.</p></section>
-<section class="metrics"><div class="metric">Số mặt hàng<strong id="nall">—</strong></div><div class="metric">Có dữ liệu<strong id="nready">—</strong></div><div class="metric">Ngày cập nhật<strong id="updated">—</strong></div><div class="metric">Phạm vi<strong id="span">5 năm</strong></div></section>
-
-<section class="panel" id="domesticPrices">
- <h2>Giá hàng hóa nội địa Việt Nam · NEXT82</h2>
- <p class="muted">Giá trong nước được lưu tách theo loại giao dịch. Không quy đổi hoặc so sánh trực tiếp khi khác đơn vị, phẩm cấp hay điều kiện giao hàng.</p>
- <div class="toolbar"><label for="domesticCategory">Mặt hàng</label><select id="domesticCategory"></select><label for="domesticType">Loại giá</label><select id="domesticType"><option value="purchase">Giá thu mua</option><option value="factory">Giá tại nhà máy</option><option value="retail">Giá bán lẻ</option></select></div>
- <div class="toolbar" style="margin-top:10px"><input id="domesticValue" type="number" min="0" step="any" placeholder="Giá trị" aria-label="Giá trị" style="flex:1;min-width:110px"><select id="domesticCurrency"><option>VND</option><option>USD</option></select><input id="domesticUnit" placeholder="Đơn vị (kg, tấn, lít…)" aria-label="Đơn vị" style="flex:1;min-width:130px"></div>
- <div class="toolbar" style="margin-top:10px"><input id="domesticRegion" placeholder="Khu vực / nhà máy / đại lý" aria-label="Khu vực" style="flex:1;min-width:160px"><input id="domesticDate" type="date" aria-label="Ngày báo giá"></div>
- <div class="toolbar" style="margin-top:10px"><input id="domesticSource" placeholder="Nguồn / URL báo giá" aria-label="Nguồn giá" style="flex:1;min-width:180px"><button id="saveDomestic">Lưu giá nội địa</button></div>
- <div id="domesticStatus" class="status" style="margin-top:10px">Đang tải danh mục nguồn…</div>
- <h3>Giá nội địa đã ghi nhận</h3><div class="scroll"><table><thead><tr><th>Mặt hàng</th><th>Loại giá</th><th>Giá nội địa</th><th>Doanh nghiệp / khu vực</th><th>FOB USD/tấn</th><th>Lượng chào</th><th>Ngày giá</th><th>Nguồn</th><th></th></tr></thead><tbody id="domesticRows"><tr><td colspan="7">Chưa có báo giá nội địa.</td></tr></tbody></table></div>
- <h3>Đối chiếu futures quốc tế (giá gốc)</h3><div class="scroll"><table><thead><tr><th>Mặt hàng</th><th>Mã futures</th><th>Ngày</th><th>Giá đóng cửa</th><th>Đơn vị / quy cách</th></tr></thead><tbody id="internationalRows"><tr><td colspan="5">Đang tải dữ liệu futures…</td></tr></tbody></table></div>
- <h3>Nguồn dữ liệu và tình trạng kết nối</h3><div id="domesticSources" class="small"></div>
- <p class="foot">Giá do người dùng nhập được lưu trên thiết bị hiện tại. Giá nguồn tự động chỉ hiển thị khi máy chủ đọc được nguồn; thời điểm truy xuất không được coi là ngày hiệu lực báo giá. Futures quốc tế luôn giữ nguyên giá và đơn vị gốc.</p>
-</section>\n<section class="panel"><h2>Radar xếp hạng sức mạnh</h2><div class="scroll"><table><thead><tr><th># / Mã</th><th>Mặt hàng</th><th>Ngày</th><th>Giá đóng cửa</th><th>RSI14</th><th>EMA21</th><th>EMA50</th><th>EMA200</th><th>ATR14</th><th>Điểm</th><th>Trạng thái</th></tr></thead><tbody id="tbody"><tr><td colspan="11">Chưa có dữ liệu.</td></tr></tbody></table></div></section>
-<section class="panel"><div class="toolbar"><h2 style="margin:0;flex:1">Biểu đồ lịch sử</h2><select id="symbol"><option value="">Chọn mặt hàng</option></select><select id="chartRange" aria-label="Khoảng biểu đồ"><option value="all">Toàn bộ lịch sử</option><option value="756">3 năm</option><option value="504">2 năm</option><option value="252">1 năm</option><option value="126">6 tháng</option><option value="63">3 tháng</option></select></div><canvas id="chart" width="1100" height="340"></canvas><div id="chartnote" class="muted">Biểu đồ sẽ hiển thị sau khi tải dữ liệu.</div></section>
-<section class="panel"><h2>Quy tắc đọc tín hiệu</h2><p><span class="tag">STRONG</span> Điểm ≥75 · <span class="tag">WATCH</span> 50–74 · <span class="tag">WEAK</span> dưới 50. Điểm dựa trên Close so với EMA21 và thứ tự EMA21/50/200 cùng RSI14.</p><p class="foot">Nguồn dữ liệu là giá hợp đồng tương lai liên tục, tần suất ngày; không phải giá realtime hay báo giá hợp đồng kỳ hạn cụ thể. Dữ liệu dùng nghiên cứu/giáo dục, không phải khuyến nghị giao dịch.</p></section>
+<header class="top"><button id="back" aria-label="Quay lại">‹</button><h1>Hàng hóa</h1><button id="refresh" aria-label="Cập nhật">↻</button></header>
+<div class="search"><span>⌕</span><input id="search" placeholder="Tìm mặt hàng hoặc mã hợp đồng..." autocomplete="off"></div>
+<nav class="chips" id="categories">
+<button class="active" data-cat="all">Tất cả</button><button data-cat="agri">Nông sản</button><button data-cat="metals">Kim loại</button><button data-cat="energy">Năng lượng</button><button data-cat="softs">Nguyên liệu mềm</button><button data-cat="livestock">Chăn nuôi</button><button data-cat="other">Khác</button>
+</nav>
+<div class="fxline"><span id="fxstatus">Tỷ giá USD/VND đang tải…</span><span id="updated">—</span></div>
+<section class="highlight"><h2>✦ ĐIỂM NHẤN</h2><p id="movers">Đang tổng hợp biến động hàng hóa…</p><p id="highlow">—</p></section>
+<div id="list"></div>
+<div id="status" class="status">Đang tải dữ liệu giá cuối ngày…</div>
+<section id="chartbox" class="chartbox"><div class="charthead"><h2 id="charttitle">Biểu đồ</h2><select id="range"><option value="all">Toàn bộ</option><option value="756">3 năm</option><option value="252">1 năm</option><option value="126">6 tháng</option><option value="63">3 tháng</option></select><button id="closechart">Đóng</button></div><div class="chartwrap"><canvas id="chart" width="1000" height="340"></canvas></div><div class="chartnote" id="chartnote"></div></section>
+<div class="foot">Giá futures liên tục, dữ liệu cuối ngày (không phải báo giá realtime). Giá quy đổi VND/kg hoặc VND/lít là tham khảo theo tỷ giá USD/VND tham chiếu, chưa gồm phí, thuế, vận chuyển và chênh lệch chất lượng. Một số hợp đồng không có quy đổi phù hợp sẽ hiển thị giá gốc.</div>
 <script>
-const $=id=>document.getElementById(id);let data=null;
-const fmt=x=>Number.isFinite(Number(x))?Number(x).toLocaleString('en-US',{maximumFractionDigits:2}):'—';
-async function load(){const b=$('refresh');b.disabled=true;$('status').textContent='Đang tải dữ liệu lịch sử…';$('status').className='status';try{const y=$('years').value;const r=await fetch('/api/radar?years='+y,{cache:'no-store'});const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||('HTTP '+r.status));data=j;render();$('status').textContent='Đã tải '+j.available+'/'+j.count+' mặt hàng';$('meta').textContent='Nguồn: '+j.provider+' · '+j.frequency+' · Từ '+j.from+' · '+j.notice;$('nall').textContent=j.count;$('nready').textContent=j.available;$('updated').textContent=new Date(j.updatedAt).toLocaleString('vi-VN');$('span').textContent=y+' năm';}catch(e){$('status').textContent='Không tải được dữ liệu: '+e.message;$('status').className='status error';}finally{b.disabled=false;}}
-function render(){const rows=data.instruments;$('tbody').innerHTML=rows.map((x,i)=>{const q=x.latest||{},v=x.indicators||{};return '<tr><td><b>'+(i+1)+'. '+x.symbol+'</b></td><td>'+x.name+'</td><td>'+(q.date||'—')+'</td><td>'+fmt(q.close)+'</td><td>'+fmt(v.rsi14)+'</td><td>'+fmt(v.ema21)+'</td><td>'+fmt(v.ema50)+'</td><td>'+fmt(v.ema200)+'</td><td>'+fmt(v.atr14)+'</td><td><b>'+(x.score??'—')+'</b></td><td class="'+(x.signal==='STRONG'?'up':x.signal==='WEAK'?'down':'')+'">'+x.signal+'</td></tr>'}).join('');const sel=$('symbol'),old=sel.value;sel.innerHTML=rows.filter(x=>x.rows).map(x=>'<option value="'+x.symbol+'">'+x.symbol+' — '+x.name+'</option>').join('');if(rows.some(x=>x.symbol===old))sel.value=old;draw();if(domesticCatalog.length)renderDomestic();}
-function draw(){if(!data)return;const x=data.instruments.find(a=>a.symbol===$('symbol').value)||data.instruments.find(a=>a.rows);if(!x||!x.history.length){$('chartnote').textContent='Không có lịch sử cho mặt hàng này.';return;}const c=$('chart'),ctx=c.getContext('2d'),range=$('chartRange').value,limit=range==='all'?x.history.length:Number(range),a=x.history.slice(-limit),vals=a.map(r=>r.close),min=Math.min(...vals),max=Math.max(...vals),pad=45,w=c.width-70,h=c.height-60;ctx.clearRect(0,0,c.width,c.height);ctx.strokeStyle='#e2e8f0';ctx.fillStyle='#64748b';ctx.font='12px sans-serif';for(let k=0;k<5;k++){const yy=20+k*h/4;ctx.beginPath();ctx.moveTo(pad,yy);ctx.lineTo(c.width-15,yy);ctx.stroke();ctx.fillText((max-(max-min)*k/4).toFixed(2),4,yy+4);}ctx.strokeStyle='#1769d2';ctx.lineWidth=2;ctx.beginPath();vals.forEach((v,i)=>{const px=pad+i*w/Math.max(1,vals.length-1),py=20+(max-v)*h/(max-min||1);i?ctx.lineTo(px,py):ctx.moveTo(px,py)});ctx.stroke();$('chartnote').textContent=x.name+' ('+x.symbol+') · '+'Hiển thị '+a.length+'/'+x.rows+' phiên · '+a[0].date+' → '+a[a.length-1].date;}
-
-const DOM_TYPES={purchase:"Giá thu mua",factory:"Giá tại nhà máy",retail:"Giá bán lẻ"};
-let domesticCatalog=[],domesticLive=[];
-const safeText=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const readDomestic=()=>{try{return JSON.parse(localStorage.getItem("cra_next82_domestic_quotes")||"[]")}catch{return []}};
-function renderDomestic(){
- const rows=[...domesticLive,...readDomestic()].sort((a,b)=>String(b.quoteDate||b.observedAt||b.savedAt||"").localeCompare(String(a.quoteDate||a.observedAt||a.savedAt||"")));
- $("domesticRows").innerHTML=rows.length?rows.map(q=>{
-  const sourceLink=/^https?:\\/\\//i.test(q.sourceUrl||"")?'<a href="'+safeText(q.sourceUrl)+'" target="_blank" rel="noopener">'+safeText(q.source||"Nguồn")+'</a>':safeText(q.source||"Nguồn chưa ghi");
-  return '<tr><td>'+safeText((domesticCatalog.find(c=>c.id===q.category)||{}).name||q.category)+'</td><td>'+safeText(DOM_TYPES[q.type]||q.type)+'</td><td><b>'+fmt(q.value)+' '+safeText(q.currency||"VND")+'/'+safeText(q.unit||"")+'</b></td><td>'+safeText(q.company||q.region||q.product||"—")+'</td><td>'+(Number.isFinite(q.fobUsd)?fmt(q.fobUsd):"—")+'</td><td>'+(Number.isFinite(q.quantityTon)?fmt(q.quantityTon)+" t":"—")+'</td><td>'+safeText(q.quoteDate||"Chưa xác nhận")+'</td><td>'+sourceLink+'<div class="muted">'+safeText(q.status==="LIVE_UNDATED"?"Tự động đọc · chưa có ngày hiệu lực":q.savedAt?"Người dùng nhập":"Tự động đọc")+'</div></td><td>'+(q.savedAt?'<button class="secondary" data-delete-domestic="'+safeText(q.id)+'">Xóa</button>':"—")+'</td></tr>';
- }).join(""):'<tr><td colspan="9">Chưa có báo giá nội địa. Không hiển thị giá giả.</td></tr>';
- const cat=domesticCatalog.find(c=>c.id===$("domesticCategory").value);
- const symbols=cat?.international||[];
- const futures=(data?.instruments||[]).filter(x=>symbols.includes(x.symbol)&&x.latest);
- $("internationalRows").innerHTML=futures.length?futures.map(x=>'<tr><td>'+safeText(cat.name)+'</td><td>'+safeText(x.symbol)+'</td><td>'+safeText(x.latest.date)+'</td><td>'+fmt(x.latest.close)+'</td><td>Giá gốc theo nguồn futures · chưa quy đổi</td></tr>').join(""):'<tr><td colspan="5">Chưa có mã futures tương ứng trong nguồn dữ liệu hiện tại; không tự gán giá thay thế.</td></tr>';
+const $=id=>document.getElementById(id);
+let market=null,fx=null,activeCat="all",selected=null;
+const fmt=(x,d=2)=>Number.isFinite(Number(x))?Number(x).toLocaleString("en-US",{maximumFractionDigits:d}):"—";
+const assets={
+"ZC=F":{cat:"agri",name:"Ngô",exchange:"CBOT",unit:"cent/bushel",scale:.01,kg:25.4012},
+"ZS=F":{cat:"agri",name:"Đậu tương",exchange:"CBOT",unit:"cent/bushel",scale:.01,kg:27.2155},
+"ZW=F":{cat:"agri",name:"Lúa mì",exchange:"CBOT",unit:"cent/bushel",scale:.01,kg:27.2155},
+"KE=F":{cat:"agri",name:"Lúa mì Kansas",exchange:"CBOT",unit:"cent/bushel",scale:.01,kg:27.2155},
+"ZM=F":{cat:"agri",name:"Khô đậu tương",exchange:"CBOT",unit:"USD/short ton",scale:1,kg:907.1847},
+"ZL=F":{cat:"agri",name:"Dầu đậu tương",exchange:"CBOT",unit:"cent/pound",scale:.01,kg:.45359237},
+"KC=F":{cat:"softs",name:"Cà phê Arabica",exchange:"ICE",unit:"cent/pound",scale:.01,kg:.45359237},
+"SB=F":{cat:"softs",name:"Đường thô",exchange:"ICE",unit:"cent/pound",scale:.01,kg:.45359237},
+"CC=F":{cat:"softs",name:"Ca cao",exchange:"ICE",unit:"USD/tonne",scale:1,kg:1000},
+"CT=F":{cat:"softs",name:"Bông",exchange:"ICE",unit:"cent/pound",scale:.01,kg:.45359237},
+"OJ=F":{cat:"softs",name:"Nước cam",exchange:"ICE",unit:"cent/pound",scale:.01,kg:.45359237},
+"GC=F":{cat:"metals",name:"Vàng",exchange:"COMEX",unit:"USD/troy oz",scale:1,kg:.0311034768},
+"SI=F":{cat:"metals",name:"Bạc",exchange:"COMEX",unit:"cent/troy oz",scale:.01,kg:.0311034768},
+"HG=F":{cat:"metals",name:"Đồng",exchange:"COMEX",unit:"cent/pound",scale:.01,kg:.45359237},
+"PL=F":{cat:"metals",name:"Bạch kim",exchange:"NYMEX",unit:"USD/troy oz",scale:1,kg:.0311034768},
+"PA=F":{cat:"metals",name:"Palladium",exchange:"NYMEX",unit:"USD/troy oz",scale:1,kg:.0311034768},
+"CL=F":{cat:"energy",name:"Dầu WTI",exchange:"NYMEX",unit:"USD/barrel",scale:1,liters:158.9873},
+"BZ=F":{cat:"energy",name:"Dầu Brent",exchange:"ICE",unit:"USD/barrel",scale:1,liters:158.9873},
+"NG=F":{cat:"energy",name:"Khí tự nhiên",exchange:"NYMEX",unit:"USD/MMBtu"},
+"RB=F":{cat:"energy",name:"Xăng RBOB",exchange:"NYMEX",unit:"USD/gallon",scale:1,liters:3.78541},
+"HO=F":{cat:"energy",name:"Dầu sưởi",exchange:"NYMEX",unit:"USD/gallon",scale:1,liters:3.78541},
+"LE=F":{cat:"livestock",name:"Bò sống",exchange:"CME",unit:"cent/pound",scale:.01,kg:.45359237},
+"HE=F":{cat:"livestock",name:"Heo nạc",exchange:"CME",unit:"cent/pound",scale:.01,kg:.45359237},
+"GF=F":{cat:"livestock",name:"Bò feeder",exchange:"CME",unit:"cent/pound",scale:.01,kg:.45359237},
+"LBS=F":{cat:"other",name:"Gỗ xẻ",exchange:"CME",unit:"USD/1000 board feet"}
+};
+function converted(symbol,price){
+ const a=assets[symbol];if(!a||!fx?.rate||!Number.isFinite(price))return null;
+ if(a.kg)return {value:price*(a.scale||1)*fx.rate/a.kg,unit:"đ/kg"};
+ if(a.liters)return {value:price*(a.scale||1)*fx.rate/a.liters,unit:"đ/lít"};
+ return null;
 }
-async function initDomestic(){
+function filteredRows(){
+ const q=$("search").value.trim().toLowerCase();
+ return (market?.instruments||[]).filter(x=>{
+  const a=assets[x.symbol]||{cat:"other",name:x.name};
+  return (activeCat==="all"||a.cat===activeCat)&&(!q||x.symbol.toLowerCase().includes(q)||a.name.toLowerCase().includes(q));
+ }).sort((a,b)=>String((assets[a.symbol]||{}).name||a.name).localeCompare(String((assets[b.symbol]||{}).name||b.name),"vi"));
+}
+function render(){
+ const rows=filteredRows();
+ const groups=[["agri","NÔNG SẢN"],["metals","KIM LOẠI"],["energy","NĂNG LƯỢNG"],["softs","NGUYÊN LIỆU MỀM"],["livestock","CHĂN NUÔI"],["other","KHÁC"]];
+ let out="";
+ for(const [id,label] of groups){
+  const part=rows.filter(x=>(assets[x.symbol]?.cat||"other")===id);if(!part.length)continue;
+  out+='<div class="sectionhead">'+label+' · '+part.length+' mặt hàng</div>';
+  out+=part.map(x=>{
+   const a=assets[x.symbol]||{name:x.name,exchange:"—",unit:"đơn vị nguồn"};
+   const last=x.latest?.close,chg=x.changePct;
+   const cv=converted(x.symbol,last);
+   const change=Number.isFinite(chg)?(chg>=0?"+":"")+fmt(chg,2)+"%":"—";
+   const date=x.latest?.date||"Chưa có dữ liệu";
+   return '<button class="item" data-symbol="'+x.symbol+'"><div><div class="iname">'+a.name+' <span class="sub" style="display:inline-block;margin-left:5px">'+x.symbol+'</span></div><div class="sub">● '+a.exchange+' · '+a.unit+' · '+date+'</div></div><div class="price">'+(Number.isFinite(last)?'<div class="last '+(chg<0?'red':'')+'">'+fmt(last)+'</div>':'<div class="last nodata">—</div>')+'<span class="change '+(chg<0?'neg':'')+'">'+change+'</span></div><div class="local">'+(cv?fmt(cv.value,0):'—')+'<small>'+(cv?cv.unit:'chưa quy đổi')+'</small></div></button>';
+  }).join("");
+ }
+ $("list").innerHTML=out||'<div class="status">Không tìm thấy mặt hàng phù hợp.</div>';
+ $("status").textContent=rows.length+" mặt hàng trong danh mục · "+rows.filter(x=>Number.isFinite(x.latest?.close)).length+" có giá mới nhất từ nguồn.";
+ const available=rows.filter(x=>Number.isFinite(x.changePct));
+ const up=[...available].sort((a,b)=>b.changePct-a.changePct)[0],down=[...available].sort((a,b)=>a.changePct-b.changePct)[0];
+ $("movers").innerHTML=up?'<span class="red">'+(assets[down.symbol]?.name||down.name)+' '+fmt(down.changePct,2)+'%</span> giảm mạnh nhất; <span class="green">'+(assets[up.symbol]?.name||up.name)+' +'+fmt(up.changePct,2)+'%</span> tăng mạnh nhất':'Chưa đủ dữ liệu biến động để xác định điểm nhấn.';
+ $("highlow").textContent=market?.instruments?.filter(x=>x.latest).length+" hợp đồng có dữ liệu lịch sử; giá được lấy theo phiên gần nhất.";
+ $("updated").textContent=market?.updatedAt?new Date(market.updatedAt).toLocaleDateString("vi-VN"):"—";
+}
+async function load(){
+ $("status").textContent="Đang tải dữ liệu giá cuối ngày…";
  try{
-  const r=await fetch("/api/domestic-prices",{cache:"no-store"}),j=await r.json();
-  if(!r.ok||!j.ok)throw Error(j.error||"Không tải được danh mục");
-  domesticCatalog=j.categories||[];domesticLive=j.liveQuotes||[];
-  $("domesticCategory").innerHTML=domesticCatalog.map(c=>'<option value="'+safeText(c.id)+'">'+safeText(c.name)+'</option>').join("");
-  $("domesticSources").innerHTML=domesticCatalog.map(c=>'<p><b>'+safeText(c.name)+':</b> '+(c.sources||[]).map(x=>'<a href="'+safeText(x.url)+'" target="_blank" rel="noopener">'+safeText(x.name)+'</a> <span class="muted">('+safeText(x.status)+')</span>').join(" · ")+'</p>').join("");
-  const live=j.sourceChecks||[];
-  $("domesticStatus").textContent="NEXT82 · "+domesticCatalog.length+" nhóm hàng hóa · "+live.filter(x=>x.status==="LIVE"||x.status==="LIVE_UNDATED").length+" nguồn tự động có dữ liệu; các nguồn còn lại đang chờ bộ kết nối xác thực.";
-  renderDomestic();
- }catch(e){$("domesticStatus").textContent="Không tải được danh mục nội địa: "+e.message;}
+  const [mr,fr]=await Promise.all([fetch("/api/radar?years=5",{cache:"no-store"}),fetch("/api/fx",{cache:"no-store"})]);
+  const mj=await mr.json();if(!mr.ok||!mj.ok)throw Error(mj.error||"Không tải được giá futures");
+  market=mj;
+  if(fr.ok){const fj=await fr.json();if(fj.ok)fx=fj;}
+  $("fxstatus").innerHTML=fx?'USD/VND <b>'+fmt(fx.rate,0)+'</b> · tỷ giá tham chiếu':'USD/VND chưa có dữ liệu';
+  render();
+ }catch(e){$("status").textContent="Lỗi tải dữ liệu: "+e.message;$("status").classList.add("error");}
 }
-$("saveDomestic").addEventListener("click",()=>{
- const value=Number($("domesticValue").value),unit=$("domesticUnit").value.trim(),source=$("domesticSource").value.trim(),date=$("domesticDate").value;
- if(!Number.isFinite(value)||value<=0||!unit||!source||!date){$("domesticStatus").textContent="Cần nhập giá lớn hơn 0, đơn vị, ngày báo giá và nguồn.";return;}
- const arr=readDomestic();arr.push({id:"q"+Date.now(),category:$("domesticCategory").value,type:$("domesticType").value,value,currency:$("domesticCurrency").value,unit,region:$("domesticRegion").value.trim(),quoteDate:date,source,sourceUrl:/^https?:\/\//i.test(source)?source:"",savedAt:new Date().toISOString()});
- localStorage.setItem("cra_next82_domestic_quotes",JSON.stringify(arr));$("domesticValue").value="";$("domesticStatus").textContent="Đã lưu báo giá trên thiết bị này; không đồng bộ lên máy chủ.";renderDomestic();
-});
-$("domesticRows").addEventListener("click",e=>{const b=e.target.closest("[data-delete-domestic]");if(!b)return;const a=readDomestic().filter(q=>q.id!==b.dataset.deleteDomestic);localStorage.setItem("cra_next82_domestic_quotes",JSON.stringify(a));renderDomestic();});
-$("domesticCategory").addEventListener("change",renderDomestic);
-initDomestic();
-\n$('refresh').addEventListener('click',load);$('years').addEventListener('change',load);$('symbol').addEventListener('change',draw);$('chartRange').addEventListener('change',draw);load();
+function drawChart(){
+ if(!selected||!market)return;
+ const x=market.instruments.find(a=>a.symbol===selected);if(!x?.history?.length)return;
+ const range=$("range").value,limit=range==="all"?x.history.length:Number(range),hist=x.history.slice(-limit),vals=hist.map(z=>z.close);
+ const c=$("chart"),ctx=c.getContext("2d"),w=c.width,h=c.height,pad=52,top=18,bottom=35,min=Math.min(...vals),max=Math.max(...vals),span=max-min||1;
+ ctx.clearRect(0,0,w,h);ctx.font="13px system-ui";ctx.fillStyle="#777";ctx.strokeStyle="#e7e7e7";
+ for(let k=0;k<5;k++){const y=top+k*(h-top-bottom)/4;ctx.beginPath();ctx.moveTo(pad,y);ctx.lineTo(w-12,y);ctx.stroke();ctx.fillText(fmt(max-span*k/4),4,y+4);}
+ ctx.strokeStyle="#2383b8";ctx.lineWidth=2.5;ctx.beginPath();vals.forEach((v,i)=>{const px=pad+i*(w-pad-15)/Math.max(1,vals.length-1),py=top+(max-v)*(h-top-bottom)/span;i?ctx.lineTo(px,py):ctx.moveTo(px,py)});ctx.stroke();
+ $("chartnote").textContent=hist.length+" phiên · "+hist[0].date+" → "+hist[hist.length-1].date+" · giá gốc theo "+(assets[selected]?.unit||"hợp đồng");
+}
+$("list").addEventListener("click",e=>{const b=e.target.closest("[data-symbol]");if(!b)return;selected=b.dataset.symbol;const a=assets[selected]||{};$("charttitle").textContent=(a.name||selected)+" · "+selected;$("chartbox").classList.add("show");drawChart();$("chartbox").scrollIntoView({behavior:"smooth",block:"start"});});
+$("categories").addEventListener("click",e=>{const b=e.target.closest("[data-cat]");if(!b)return;activeCat=b.dataset.cat;document.querySelectorAll("[data-cat]").forEach(x=>x.classList.toggle("active",x===b));render();});
+$("search").addEventListener("input",render);$("refresh").addEventListener("click",load);$("range").addEventListener("change",drawChart);$("closechart").addEventListener("click",()=>$("chartbox").classList.remove("show"));
+$("back").addEventListener("click",()=>{if(history.length>1)history.back();else window.scrollTo({top:0,behavior:"smooth"});});
+load();
 </script></body></html>
