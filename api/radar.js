@@ -19,7 +19,7 @@ const CATALOG = [
 { id:"white-sugar",name:"Đường trắng",category:"Nguyên liệu công nghiệp",exchange:"ICE EU",unit:"USD/tấn",symbol:null,referenceCode:"QW" },
 { id:"cotton",name:"Bông sợi",category:"Nguyên liệu công nghiệp",exchange:"ICE US",unit:"cent/pound",symbol:"CT=F" },
 { id:"palm-oil",name:"Dầu cọ thô",category:"Nguyên liệu công nghiệp",exchange:"BMD",unit:"MYR/tấn",symbol:null,referenceCode:"MPO" },
-{ id:"rubber-rss3",name:"Cao su RSS3",category:"Nguyên liệu công nghiệp",exchange:"OSE",unit:"JPY/kg",symbol:null,referenceCode:"RT" },
+{ id:"rubber-rss3",name:"Cao su RSS3",category:"Nguyên liệu công nghiệp",exchange:"SGX",unit:"cent/kg",symbol:null,referenceCode:"RT" },
 { id:"rubber-tsr20",name:"Cao su TSR20",category:"Nguyên liệu công nghiệp",exchange:"SGX",unit:"cent/kg",symbol:null,referenceCode:"TF" },
 { id:"wti",name:"Dầu thô WTI",category:"Năng lượng",exchange:"NYMEX",unit:"USD/thùng",symbol:"CL=F" },
 { id:"brent",name:"Dầu Brent",category:"Năng lượng",exchange:"ICE",unit:"USD/thùng",symbol:"BZ=F" },
