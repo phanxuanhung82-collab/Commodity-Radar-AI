@@ -13,10 +13,21 @@ module.exports=async(req,res)=>{
   const json=await response.json(),result=json?.chart?.result?.[0],err=json?.chart?.error;
   if(err||!result)throw new Error(err?.description||"Intraday data unavailable");
   const q=result.indicators?.quote?.[0]||{},ts=result.timestamp||[],rows=[];
-  for(let i=0;i<ts.length;i++){const open=q.open?.[i],high=q.high?.[i],low=q.low?.[i],close=q.close?.[i],volume=q.volume?.[i]||0;if([open,high,low,close].every(Number.isFinite))rows.push({time:ts[i],date:new Date(ts[i]*1000).toISOString(),open,high,low,close,volume});}
+  let invalidOHLC=0,invalidVolume=0,invalidTimestamp=0,duplicateTimestamp=0;
+  const seen=new Set();
+  for(let i=0;i<ts.length;i++){
+   const time=Number(ts[i]),open=q.open?.[i],high=q.high?.[i],low=q.low?.[i],close=q.close?.[i],rawVolume=q.volume?.[i],volume=rawVolume==null?0:Number(rawVolume);
+   if(!Number.isFinite(time)||time<=0){invalidTimestamp++;continue;}
+   if(seen.has(time)){duplicateTimestamp++;continue;}
+   if(![open,high,low,close].every(Number.isFinite)||open<=0||high<Math.max(open,close,low)||low>Math.min(open,close)||close<=0){invalidOHLC++;continue;}
+   if(!Number.isFinite(volume)||volume<0){invalidVolume++;continue;}
+   seen.add(time);
+   rows.push({time,date:new Date(time*1000).toISOString(),open,high,low,close,volume});
+  }
+  rows.sort((a,b)=>a.time-b.time);
   const candles=interval==="4h"?aggregate4h(rows):rows;
-  if(!candles.length)throw new Error("Nguồn chưa có nến "+interval+" cho "+symbol);
+  if(!candles.length)throw new Error("Nguồn chưa có nến OHLCV hợp lệ "+interval+" cho "+symbol);
   res.setHeader("Cache-Control","s-maxage=60, stale-while-revalidate=120");
-  res.status(200).json({ok:true,symbol,interval,provider:"Yahoo Finance chart",frequency:interval==="4h"?"4h aggregated from 1h":"native "+interval,updatedAt:new Date().toISOString(),count:candles.length,candles,notice:"Dữ liệu intraday từ nguồn bên ngoài; độ trễ và khả năng truy cập phụ thuộc nhà cung cấp."});
+  res.status(200).json({ok:true,symbol,interval,provider:"Yahoo Finance chart",frequency:interval==="4h"?"4h aggregated from 1h":"native "+interval,updatedAt:new Date().toISOString(),count:candles.length,quality:{sourceRows:ts.length,invalidOHLC,invalidVolume,invalidTimestamp,duplicateTimestamp,acceptedRows:rows.length},candles,notice:"Dữ liệu intraday từ nguồn bên ngoài; nến lỗi bị loại trước khi trả API. Độ trễ và khả năng truy cập phụ thuộc nhà cung cấp."});
  }catch(e){res.status(502).json({ok:false,symbol,interval,error:e.message,notice:"Không tự tạo nến thay thế khi nguồn intraday không có dữ liệu."});}
 };
