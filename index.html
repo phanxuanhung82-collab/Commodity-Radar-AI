@@ -20,6 +20,18 @@
  </div>
  <div id="fireantDetail" style="margin-top:8px;font-size:12px;color:#68717a">Chưa tải dữ liệu hợp đồng.</div>
 </section>
+<section id="massivePanel" class="healthbox" style="margin:10px 16px;padding:12px 14px">
+ <b>FUTURES HỢP ĐỒNG THÁNG · MASSIVE</b>
+ <p id="massiveHelp" style="margin:7px 0">Nguồn bổ sung độc lập. Cần MASSIVE_API_KEY trong Vercel Preview; Basic có độ trễ dữ liệu.</p>
+ <div style="display:flex;gap:8px;flex-wrap:wrap">
+  <button id="massiveProducts" type="button" style="border:1px solid #d5dbe1;border-radius:8px;background:#fff;padding:9px 12px;font:inherit">Kiểm tra sản phẩm</button>
+  <select id="massiveProduct" aria-label="Chọn mã sản phẩm" style="flex:1;min-width:100px;border:1px solid #d5dbe1;border-radius:8px;padding:9px;background:#fff"><option value="">Chọn sản phẩm</option></select>
+  <button id="massiveContracts" type="button" style="border:1px solid #d5dbe1;border-radius:8px;background:#fff;padding:9px 12px;font:inherit">Tải hợp đồng</button>
+  <select id="massiveContract" aria-label="Chọn hợp đồng tháng" style="flex:1;min-width:100px;border:1px solid #d5dbe1;border-radius:8px;padding:9px;background:#fff"><option value="">Chọn hợp đồng</option></select>
+  <button id="massiveHistory" type="button" style="border:1px solid #d5dbe1;border-radius:8px;background:#fff;padding:9px 12px;font:inherit" disabled>Tải OHLC</button>
+ </div>
+ <div id="massiveDetail" style="margin-top:8px;font-size:12px;color:#68717a">Chưa kiểm tra Massive.</div>
+</section>
 <section class="highlight"><h2>✦ ĐIỂM NHẤN</h2><p id="movers">Đang tổng hợp biến động hàng hóa…</p><p id="highlow">—</p></section>
 <div id="list"></div>
 <div id="datahealth" class="healthbox">Kiểm tra sức khỏe dữ liệu đang chờ API…</div>
@@ -170,6 +182,34 @@ async function loadFireAntHistory(){
 $("fireantLoad").addEventListener("click",loadFireAntCatalog);
 $("fireantSelect").addEventListener("change",()=>{$("fireantHistory").disabled=!$("fireantSelect").value;});
 $("fireantHistory").addEventListener("click",loadFireAntHistory);
+async function loadMassiveProducts(){
+ const help=$("massiveHelp"),button=$("massiveProducts"),select=$("massiveProduct");button.disabled=true;help.textContent="Đang kiểm tra danh mục Massive…";
+ try{const r=await fetch("/api/massive?action=products",{cache:"no-store"}),d=await r.json();if(d.status==="AUTH_REQUIRED"){help.textContent="Chưa kết nối: thêm MASSIVE_API_KEY vào Vercel Preview. Không ảnh hưởng nguồn hiện tại.";return;}if(!r.ok||!d.ok)throw new Error(d.error||"Products unavailable");
+ select.replaceChildren();const empty=document.createElement("option");empty.value="";empty.textContent="Chọn mã sản phẩm";select.append(empty);
+ (d.products||[]).forEach(p=>{const code=String(p.product_code||"").trim();if(!code)return;const o=document.createElement("option");o.value=code;o.textContent=[code,p.name||"",p.trading_venue||""].filter(Boolean).join(" · ");select.append(o);});
+ $("massiveDetail").textContent="Massive trả về "+(d.products||[]).length+" sản phẩm. Danh mục này không đại diện đủ 25 mặt hàng của Radar.";help.textContent="Đã đọc danh mục sản phẩm. Chọn product code để tải các hợp đồng tháng.";
+ }catch(e){help.textContent="Không đọc được Massive: "+String(e.message||e);}finally{button.disabled=false;}
+}
+async function loadMassiveContracts(){
+ const product=$("massiveProduct").value;if(!product)return;const button=$("massiveContracts"),help=$("massiveHelp");button.disabled=true;help.textContent="Đang tải hợp đồng "+product+"…";
+ try{const r=await fetch("/api/massive?action=contracts&product="+encodeURIComponent(product)+"&active=true",{cache:"no-store"}),d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||"Contracts unavailable");
+ const select=$("massiveContract");select.replaceChildren();const empty=document.createElement("option");empty.value="";empty.textContent="Chọn hợp đồng tháng";select.append(empty);
+ (d.contracts||[]).forEach(c=>{const ticker=String(c.ticker||"").trim();if(!ticker)return;const o=document.createElement("option");o.value=ticker;o.textContent=[ticker,c.last_trade_date||"",c.days_to_maturity!=null?c.days_to_maturity+" ngày":""] .filter(Boolean).join(" · ");select.append(o);});
+ $("massiveHistory").disabled=true;$("massiveDetail").textContent="Product "+product+" · "+(d.contracts||[]).length+" hợp đồng đang hoạt động.";help.textContent="Chọn đúng ticker hợp đồng tháng rồi tải OHLC. Không ghép vào futures liên tục.";
+ }catch(e){help.textContent="Lỗi danh mục hợp đồng: "+String(e.message||e);}finally{button.disabled=false;}
+}
+async function loadMassiveHistory(){
+ const ticker=$("massiveContract").value;if(!ticker)return;const button=$("massiveHistory"),help=$("massiveHelp");button.disabled=true;help.textContent="Đang tải OHLC "+ticker+"…";
+ try{const r=await fetch("/api/massive?action=history&ticker="+encodeURIComponent(ticker)+"&resolution=1session",{cache:"no-store"}),d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||"History unavailable");const candles=d.candles||[];if(candles.length<2)throw new Error("Không có đủ 2 nến OHLC hợp lệ cho "+ticker);
+ $("charttitle").textContent="Massive · hợp đồng riêng "+ticker;$("chartbox").classList.add("show");$("chartnote").textContent="Massive Futures · "+candles.length+" nến phiên · dữ liệu lịch sử có độ trễ, không phải realtime. Không trộn với futures liên tục.";
+ $("massiveDetail").textContent="Ticker "+ticker+" · "+candles.length+" nến · "+candles[0].date+" → "+candles.at(-1).date;help.textContent="Đã tải OHLC riêng cho "+ticker+".";
+ drawTradingViewChart(candles," · Massive · hợp đồng tháng "+ticker,"1D");$("chartbox").scrollIntoView({behavior:"smooth",block:"start"});
+ }catch(e){help.textContent="Không tải được OHLC: "+String(e.message||e);}finally{button.disabled=false;}
+}
+$("massiveProducts").addEventListener("click",loadMassiveProducts);
+$("massiveContracts").addEventListener("click",loadMassiveContracts);
+$("massiveContract").addEventListener("change",()=>{$("massiveHistory").disabled=!$("massiveContract").value;});
+$("massiveHistory").addEventListener("click",loadMassiveHistory);
 async function loadFireAntStatus(){
  const el=$("dualstatus");if(!el)return;
  try{
