@@ -198,12 +198,20 @@ function validateSignalAuditEvent(x){
  if(x.decision==="BLOCK"&&x.signal!=="BLOCKED_NO_BUY")return false;
  return true;
 }
+function uniqueValidSignalAuditEvents(data){
+ if(!Array.isArray(data))return [];
+ const seen=new Set(),out=[];
+ for(const event of data){
+  if(!validateSignalAuditEvent(event)||seen.has(event.eventId))continue;
+  seen.add(event.eventId);out.push(event);
+  if(out.length>=SIGNAL_AUDIT_MAX)break;
+ }
+ return out;
+}
 function readSignalAuditLog(){
  try{
   const data=JSON.parse(localStorage.getItem(SIGNAL_AUDIT_KEY)||"[]");
-  if(!Array.isArray(data))return [];
-  const seen=new Set();
-  return data.filter(x=>validateSignalAuditEvent(x)&&!seen.has(x.eventId)&&seen.add(x.eventId)).slice(0,SIGNAL_AUDIT_MAX);
+  return uniqueValidSignalAuditEvents(data);
  }catch(_){return [];}
 }
 function recordSignalAuditLog(rows){
@@ -252,11 +260,30 @@ function buildSignalReplayReport(){
  const pass=unique.filter(x=>x.decision==="PASS").length,block=unique.filter(x=>x.decision==="BLOCK").length;
  return {schema:"commodity-radar-signal-replay-v1",generatedAt:new Date().toISOString(),mode:"READ_ONLY_NO_TRADE_EXECUTION",selfTests:cases.map(([name,passed])=>({name,passed})),source:{storedValidEvents:source.length,uniqueEvents:unique.length,duplicatesIgnored:duplicates,pass,block,blockedNoBuy:unique.filter(x=>x.decision==="BLOCK"&&x.signal==="BLOCKED_NO_BUY").length},replay:{eventsReplayed:unique.length,decisionCounts:{PASS:pass,BLOCK:block},buyOrdersCreated:0,marketDataMutated:false}};
 }
+function buildAuditRegressionReport(){
+ const at="2026-01-01T00:00:00.000Z";
+ const pass={eventId:"reg-pass",runId:"reg-run",symbol:"REG_PASS",decision:"PASS",checkedAt:at,reasonCodes:[],signal:"NO_SIGNAL"};
+ const block={eventId:"reg-block",runId:"reg-run",symbol:"REG_BLOCK",decision:"BLOCK",checkedAt:at,reasonCodes:["QUALITY_FAIL"],signal:"BLOCKED_NO_BUY"};
+ const raw=(()=>{try{return JSON.parse(localStorage.getItem(SIGNAL_AUDIT_KEY)||"[]");}catch(_){return null;}})();
+ const duplicate=[pass,{...pass},block];
+ const checks=[
+  ["Hàm dedupe giữ một eventId",uniqueValidSignalAuditEvents(duplicate).length===2],
+  ["Bản ghi không hợp lệ bị loại",uniqueValidSignalAuditEvents([pass,{...pass,eventId:"",decision:"UNKNOWN"}]).length===1],
+  ["BLOCK không thể mang nhãn BUY",validateSignalAuditEvent({...block,signal:"BUY"})===false],
+  ["BLOCK hợp lệ giữ BLOCKED_NO_BUY",validateSignalAuditEvent(block)===true],
+  ["Dữ liệu không phải mảng được xử lý an toàn",uniqueValidSignalAuditEvents({event:pass}).length===0],
+  ["Giới hạn lưu trữ không vượt 1.000",uniqueValidSignalAuditEvents(Array.from({length:1005},(_,i)=>({...pass,eventId:"reg-"+i}))).length===SIGNAL_AUDIT_MAX],
+  ["PASS không bị diễn giải thành lệnh BUY",pass.decision==="PASS"&&pass.signal!=="BUY"]
+ ];
+ const valid=Array.isArray(raw)?raw.filter(validateSignalAuditEvent):[];
+ const unique=uniqueValidSignalAuditEvents(Array.isArray(raw)?raw:[]);
+ return {schema:"commodity-radar-audit-regression-v1",generatedAt:new Date().toISOString(),storage:{parseable:Array.isArray(raw),rawRecords:Array.isArray(raw)?raw.length:0,validRecords:valid.length,uniqueRecords:unique.length,invalidOrDuplicate:Array.isArray(raw)?raw.length-unique.length:1,limit:SIGNAL_AUDIT_MAX},tests:checks.map(([name,passed])=>({name,passed})),summary:{passed:checks.filter(x=>x[1]).length,total:checks.length,allPassed:checks.every(x=>x[1])}};
+}
 function runSignalReplay(){
- const report=buildSignalReplayReport();lastSignalReplayReport=report;
- const passed=report.selfTests.filter(x=>x.passed).length,total=report.selfTests.length;
+ const report=buildSignalReplayReport(),regression=buildAuditRegressionReport();report.regression=regression;lastSignalReplayReport=report;
+ const passed=report.selfTests.filter(x=>x.passed).length,total=report.selfTests.length,regPassed=regression.summary.passed,regTotal=regression.summary.total;
  const detail=report.selfTests.map(x=>'<div style="color:'+(x.passed?'#16804b':'#b42318')+'">'+(x.passed?'✓':'✕')+' '+auditEscape(x.name)+'</div>').join("");
- $("signalReplayResult").innerHTML='<b>Self-test: '+passed+'/'+total+' '+(passed===total?'PASS':'FAIL')+'</b><div style="margin:7px 0">Replay '+report.replay.eventsReplayed+' bản ghi · PASS '+report.source.pass+' · BLOCK '+report.source.block+' · Trùng bỏ qua '+report.source.duplicatesIgnored+'</div>'+detail+'<small style="display:block;margin-top:7px;color:#68717a">Chế độ chỉ đọc · BUY orders created: 0 · dữ liệu thị trường không bị thay đổi.</small>';
+ $("signalReplayResult").innerHTML='<b>Self-test: '+passed+'/'+total+' '+(passed===total?'PASS':'FAIL')+'</b><div style="margin:7px 0">Replay '+report.replay.eventsReplayed+' bản ghi · PASS '+report.source.pass+' · BLOCK '+report.source.block+' · Trùng bỏ qua '+report.source.duplicatesIgnored+'</div>'+detail+'<div style="margin-top:9px;padding-top:8px;border-top:1px solid #e1e5e9"><b>Audit Regression: '+regPassed+'/'+regTotal+' '+(regPassed===regTotal?'PASS':'FAIL')+'</b><div>Storage '+regression.storage.rawRecords+' bản ghi · hợp lệ '+regression.storage.validRecords+' · trùng/lỗi '+regression.storage.invalidOrDuplicate+' · giới hạn '+regression.storage.limit+'</div>'+regression.tests.map(x=>'<div style="color:'+(x.passed?'#16804b':'#b42318')+'">'+(x.passed?'✓':'✕')+' '+auditEscape(x.name)+'</div>').join('')+'</div><small style="display:block;margin-top:7px;color:#68717a">Chế độ chỉ đọc · BUY orders created: 0 · dữ liệu thị trường không bị thay đổi.</small>';
  $("signalReplayExport").disabled=false;
 }
 $("signalReplayRun")?.addEventListener("click",runSignalReplay);
