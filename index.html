@@ -197,17 +197,33 @@ function renderMassiveCoverage(products){
  const html=(items)=>items.map(x=>{const label={found:"Có trong catalog",outside:"ICE · ngoài phạm vi",cross:"Khác venue · cần xác minh",verify:"Mã mới · cần xác minh",missing:"Chưa thấy trong catalog"}[x.status];const color={found:"#16804b",outside:"#a66a10",cross:"#a66a10",verify:"#a66a10",missing:"#a66a10"}[x.status];return '<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #edf0f2"><span><b>'+x.name+'</b> <small>('+x.symbol+')</small><br><small>Radar: '+x.venue+' · Massive candidate: '+x.code+'</small>'+(x.p&&x.p.trading_venue?'<br><small>Venue trả về: '+x.p.trading_venue+'</small>':'')+'</span><span style="text-align:right;white-space:nowrap"><b style="color:'+color+'">'+label+'</b></span></div>';}).join("");
  $("massiveCoverage").innerHTML='<b>ĐỐI CHIẾU 25 MẶT HÀNG RADAR</b><br><span style="color:#16804b">Catalog trực tiếp: '+counts.found+'</span> · Ngoài phạm vi ICE: '+counts.outside+' · Khác venue: '+counts.cross+' · Cần xác minh mã: '+counts.verify+' · Chưa thấy: '+counts.missing+'<p style="margin:7px 0;color:#68717a">Massive Futures chỉ bao phủ CME, CBOT, NYMEX và COMEX. Mã Brent BZ bên Massive là NYMEX, không tự xem là cùng chuỗi ICE BZ=F. Gỗ LBR là mã CME hiện hành; cần xác minh quan hệ với chuỗi Yahoo LBS=F. Các trạng thái chỉ đối chiếu catalog, chưa xác nhận hợp đồng đang hoạt động hoặc OHLC.</p><details><summary>Chi tiết 25 mặt hàng</summary>'+html(rows)+'</details>';
 }
+async function fetchMassiveJson(url){
+ let lastError;
+ for(let attempt=0;attempt<2;attempt++){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+  try{
+   const response=await fetch(url,{cache:"no-store",signal:controller.signal});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok||data.ok===false)throw new Error(data.error||("HTTP "+response.status));
+   return data;
+  }catch(e){lastError=e;if(attempt===0)await new Promise(resolve=>setTimeout(resolve,700));}
+  finally{clearTimeout(timer);}
+ }
+ if(lastError?.name==="AbortError")throw new Error("Máy chủ Massive phản hồi quá 12 giây. Hãy thử lại.");
+ if(lastError instanceof TypeError)throw new Error("Không kết nối được API Preview. Kiểm tra mạng rồi nhấn Tải lại danh mục.");
+ throw lastError||new Error("Không đọc được Massive.");
+}
 async function loadMassiveProducts(){
  const help=$("massiveHelp"),button=$("massiveProducts"),select=$("massiveProduct");button.disabled=true;help.textContent="Đang kiểm tra danh mục Massive…";
- try{const r=await fetch("/api/massive?action=products",{cache:"no-store"}),d=await r.json();if(d.status==="AUTH_REQUIRED"){help.textContent="Chưa kết nối: thêm MASSIVE_API_KEY vào Vercel Preview. Không ảnh hưởng nguồn hiện tại.";return;}if(!r.ok||!d.ok)throw new Error(d.error||"Products unavailable");
+ try{const d=await fetchMassiveJson("/api/massive?action=products");if(d.status==="AUTH_REQUIRED"){help.textContent="API đã phản hồi, nhưng chưa có MASSIVE_API_KEY trong Vercel Preview. Cần cấu hình khóa trước khi tải catalog.";return;}
  renderMassiveCoverage(d.products||[]);select.replaceChildren();const empty=document.createElement("option");empty.value="";empty.textContent="Chọn mã sản phẩm";select.append(empty);
  (d.products||[]).forEach(p=>{const code=String(p.product_code||"").trim();if(!code)return;const o=document.createElement("option");o.value=code;o.textContent=[code,p.name||"",p.trading_venue||""].filter(Boolean).join(" · ");select.append(o);});
  $("massiveDetail").textContent="Massive trả về "+(d.products||[]).length+" sản phẩm. Danh mục này không đại diện đủ 25 mặt hàng của Radar.";help.textContent="Đã đọc danh mục sản phẩm. Chọn product code để tải các hợp đồng tháng.";
- }catch(e){help.textContent="Không đọc được Massive: "+String(e.message||e);}finally{button.disabled=false;}
+ }catch(e){help.textContent="Kết nối Massive tạm thời thất bại: "+String(e.message||e);}finally{button.disabled=false;}
 }
 async function loadMassiveContracts(){
  const product=$("massiveProduct").value;if(!product)return;const button=$("massiveContracts"),help=$("massiveHelp");button.disabled=true;help.textContent="Đang tải hợp đồng "+product+"…";
- try{const r=await fetch("/api/massive?action=contracts&product="+encodeURIComponent(product)+"&active=true",{cache:"no-store"}),d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||"Contracts unavailable");
+ try{const d=await fetchMassiveJson("/api/massive?action=contracts&product="+encodeURIComponent(product)+"&active=true");
  const select=$("massiveContract");select.replaceChildren();const empty=document.createElement("option");empty.value="";empty.textContent="Chọn hợp đồng tháng";select.append(empty);
  (d.contracts||[]).forEach(c=>{const ticker=String(c.ticker||"").trim();if(!ticker)return;const o=document.createElement("option");o.value=ticker;o.textContent=[ticker,c.last_trade_date||"",c.days_to_maturity!=null?c.days_to_maturity+" ngày":""] .filter(Boolean).join(" · ");select.append(o);});
  $("massiveHistory").disabled=true;$("massiveDetail").textContent="Product "+product+" · "+(d.contracts||[]).length+" hợp đồng đang hoạt động.";help.textContent="Chọn đúng ticker hợp đồng tháng rồi tải OHLC. Không ghép vào futures liên tục.";
@@ -215,7 +231,7 @@ async function loadMassiveContracts(){
 }
 async function loadMassiveHistory(){
  const ticker=$("massiveContract").value;if(!ticker)return;const button=$("massiveHistory"),help=$("massiveHelp");button.disabled=true;help.textContent="Đang tải OHLC "+ticker+"…";
- try{const r=await fetch("/api/massive?action=history&ticker="+encodeURIComponent(ticker)+"&resolution=1session",{cache:"no-store"}),d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||"History unavailable");const candles=d.candles||[];if(candles.length<2)throw new Error("Không có đủ 2 nến OHLC hợp lệ cho "+ticker);
+ try{const d=await fetchMassiveJson("/api/massive?action=history&ticker="+encodeURIComponent(ticker)+"&resolution=1session");const candles=d.candles||[];if(candles.length<2)throw new Error("Không có đủ 2 nến OHLC hợp lệ cho "+ticker);
  $("charttitle").textContent="Massive · hợp đồng riêng "+ticker;$("chartbox").classList.add("show");$("chartnote").textContent="Massive Futures · "+candles.length+" nến phiên · dữ liệu lịch sử có độ trễ, không phải realtime. Không trộn với futures liên tục.";
  $("massiveDetail").textContent="Ticker "+ticker+" · "+candles.length+" nến · "+candles[0].date+" → "+candles.at(-1).date;help.textContent="Đã tải OHLC riêng cho "+ticker+".";
  drawTradingViewChart(candles," · Massive · hợp đồng tháng "+ticker,"1D");$("chartbox").scrollIntoView({behavior:"smooth",block:"start"});
