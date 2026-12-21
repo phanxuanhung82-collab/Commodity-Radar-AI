@@ -537,7 +537,6 @@ async function loadLocalCsvHistory(){
   const label=kind==="contract"?(symbol+" · "+contract):(symbol+" · continuous");
   $("charttitle").textContent="CSV nhập thủ công · "+label;
   $("chartbox").classList.add("show");
-  $("chartnote").textContent="CSV cục bộ: "+file.name+" · "+kind==="contract"?"Hợp đồng tháng riêng":"Futures liên tục";
   $("chartnote").textContent="Nguồn CSV do người dùng cung cấp · "+(kind==="contract"?"Hợp đồng tháng riêng "+contract:"chuỗi futures liên tục")+" · không ghép hai loại chuỗi. Dữ liệu chỉ tồn tại trong phiên trình duyệt, không tự cập nhật.";
   $("csvHistoryDetail").textContent="Đọc thành công "+candles.length+" nến · "+candles[0].date+" → "+candles.at(-1).date+" · dòng nguồn "+parsed.sourceRows+" · OHLC lỗi "+parsed.invalid+" · ngày trùng "+parsed.duplicates+" · volume 0 "+parsed.zeroVolume+".";
   drawTradingViewChart(candles," · CSV "+label,"1D");$("chartbox").scrollIntoView({behavior:"smooth",block:"start"});
