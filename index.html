@@ -55,6 +55,11 @@
   <button id="csvHistoryLoad" type="button" style="border:1px solid #d5dbe1;border-radius:8px;background:#fff;padding:9px 12px;font:inherit">Đọc CSV & vẽ biểu đồ</button>
  </div>
  <div id="csvHistoryDetail" style="margin-top:8px;font-size:12px;color:#68717a">Chưa chọn file. Nên dùng dữ liệu ngày có tối thiểu 2 dòng OHLC hợp lệ.</div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+  <select id="savedCsvSeries" aria-label="Dữ liệu CSV đã lưu trên thiết bị" style="flex:1;min-width:170px;border:1px solid #d5dbe1;border-radius:8px;padding:9px;background:#fff"><option value="">Dữ liệu đã lưu trên thiết bị</option></select>
+  <button id="savedCsvLoad" type="button" style="border:1px solid #d5dbe1;border-radius:8px;background:#fff;padding:9px 12px;font:inherit">Mở dữ liệu đã lưu</button>
+  <button id="savedCsvDelete" type="button" style="border:1px solid #d5dbe1;border-radius:8px;background:#fff;padding:9px 12px;font:inherit">Xóa bản lưu</button>
+ </div>
 </section>
 <section class="highlight"><h2>✦ ĐIỂM NHẤN</h2><p id="movers">Đang tổng hợp biến động hàng hóa…</p><p id="highlow">—</p></section>
 <div id="list"></div>
@@ -525,6 +530,50 @@ function normalizeLocalCsv(text){
  }
  out.sort((a,b)=>a.date.localeCompare(b.date));return {candles:out,invalid,duplicates,zeroVolume,sourceRows:rows.length-1};
 }
+const CSV_DB_NAME="commodity-radar-local-history",CSV_DB_VERSION=1,CSV_STORE="series";
+function openCsvHistoryDb(){
+ return new Promise((resolve,reject)=>{
+  if(!("indexedDB" in window)){reject(new Error("Trình duyệt không hỗ trợ IndexedDB."));return;}
+  const request=indexedDB.open(CSV_DB_NAME,CSV_DB_VERSION);
+  request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(CSV_STORE))db.createObjectStore(CSV_STORE,{keyPath:"id"});};
+  request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||new Error("Không mở được bộ nhớ trên thiết bị."));
+ });
+}
+async function saveCsvSeries(record){
+ const db=await openCsvHistoryDb();
+ return new Promise((resolve,reject)=>{const tx=db.transaction(CSV_STORE,"readwrite");tx.objectStore(CSV_STORE).put(record);tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error||new Error("Không lưu được dữ liệu."));};});
+}
+async function listCsvSeries(){
+ const db=await openCsvHistoryDb();
+ return new Promise((resolve,reject)=>{const tx=db.transaction(CSV_STORE,"readonly"),request=tx.objectStore(CSV_STORE).getAll();request.onsuccess=()=>{db.close();resolve((request.result||[]).sort((a,b)=>b.savedAt.localeCompare(a.savedAt)));};request.onerror=()=>{db.close();reject(request.error);};});
+}
+async function getCsvSeries(id){
+ const db=await openCsvHistoryDb();
+ return new Promise((resolve,reject)=>{const tx=db.transaction(CSV_STORE,"readonly"),request=tx.objectStore(CSV_STORE).get(id);request.onsuccess=()=>{db.close();resolve(request.result||null);};request.onerror=()=>{db.close();reject(request.error);};});
+}
+async function deleteCsvSeries(id){
+ const db=await openCsvHistoryDb();
+ return new Promise((resolve,reject)=>{const tx=db.transaction(CSV_STORE,"readwrite");tx.objectStore(CSV_STORE).delete(id);tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};});
+}
+async function refreshSavedCsvSeries(){
+ const select=$("savedCsvSeries");if(!select)return;
+ try{const items=await listCsvSeries();select.replaceChildren();const empty=document.createElement("option");empty.value="";empty.textContent=items.length?"Chọn dữ liệu đã lưu trên thiết bị":"Chưa có dữ liệu được lưu";select.append(empty);
+  items.forEach(x=>{const o=document.createElement("option");o.value=x.id;o.textContent=x.label+" · "+x.count+" nến · "+x.savedAt.slice(0,10);select.append(o);});
+ }catch(e){$("csvHistoryDetail").textContent="Bộ nhớ cục bộ chưa sẵn sàng: "+String(e.message||e);}
+}
+async function openSavedCsvSeries(){
+ const id=$("savedCsvSeries").value;if(!id){$("csvHistoryDetail").textContent="Chọn một bộ dữ liệu đã lưu.";return;}
+ try{const x=await getCsvSeries(id);if(!x)throw new Error("Không tìm thấy bản lưu.");
+  $("charttitle").textContent="CSV đã lưu · "+x.label;$("chartbox").classList.add("show");
+  $("chartnote").textContent="Dữ liệu lưu cục bộ trên thiết bị · "+x.kind+" · không tự cập nhật.";
+  $("csvHistoryDetail").textContent="Đã mở "+x.count+" nến · "+x.firstDate+" → "+x.lastDate+" · lưu "+x.savedAt+".";
+  drawTradingViewChart(x.candles," · dữ liệu đã lưu "+x.label,"1D");$("chartbox").scrollIntoView({behavior:"smooth",block:"start"});
+ }catch(e){$("csvHistoryDetail").textContent="Không mở được bản lưu: "+String(e.message||e);}
+}
+async function removeSavedCsvSeries(){
+ const id=$("savedCsvSeries").value;if(!id){$("csvHistoryDetail").textContent="Chọn dữ liệu muốn xóa.";return;}
+ try{await deleteCsvSeries(id);await refreshSavedCsvSeries();$("csvHistoryDetail").textContent="Đã xóa dữ liệu khỏi bộ nhớ cục bộ của thiết bị.";}catch(e){$("csvHistoryDetail").textContent="Không xóa được: "+String(e.message||e);}
+}
 async function loadLocalCsvHistory(){
  const file=$("csvHistoryFile").files?.[0];if(!file){$("csvHistoryDetail").textContent="Chọn file CSV trước.";return;}
  const button=$("csvHistoryLoad");button.disabled=true;
@@ -535,6 +584,10 @@ async function loadLocalCsvHistory(){
   const symbol=$("csvCommodity").value,kind=$("csvSeriesType").value,contract=$("csvContractName").value.trim();
   if(kind==="contract"&&!contract)throw new Error("Nhập mã hợp đồng tháng để tránh nhầm với chuỗi liên tục.");
   const label=kind==="contract"?(symbol+" · "+contract):(symbol+" · continuous");
+  const id=[symbol,kind,contract||"continuous"].join("|");
+  const savedAt=new Date().toISOString();
+  await saveCsvSeries({id,label:label,kind:kind==="contract"?"Hợp đồng tháng "+contract:"Futures liên tục",symbol,contract,sourceFile:file.name,count:candles.length,firstDate:candles[0].date,lastDate:candles.at(-1).date,savedAt,candles});
+  await refreshSavedCsvSeries();$("savedCsvSeries").value=id;
   $("charttitle").textContent="CSV nhập thủ công · "+label;
   $("chartbox").classList.add("show");
   $("chartnote").textContent="Nguồn CSV do người dùng cung cấp · "+(kind==="contract"?"Hợp đồng tháng riêng "+contract:"chuỗi futures liên tục")+" · không ghép hai loại chuỗi. Dữ liệu chỉ tồn tại trong phiên trình duyệt, không tự cập nhật.";
