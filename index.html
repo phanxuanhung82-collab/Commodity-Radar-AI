@@ -666,8 +666,8 @@ function aggregateHistory(history,tf){
  const out=[];for(const r of history){const key=bucket(r),last=out[out.length-1];if(!last||last.key!==key)out.push({key,date:r.date,open:r.open,high:r.high,low:r.low,close:r.close,volume:r.volume||0});else{last.high=Math.max(last.high,r.high);last.low=Math.min(last.low,r.low);last.close=r.close;last.volume+=r.volume||0;last.date=r.date;}}
  return out;
 }
-function drawVolumeProfileOverlay(chart,host,profile){
- if(!profile?.bins?.length)return ()=>{};
+function drawChartVisualOverlays(chart,host,profile,cloudA,cloudB){
+ if(!profile?.bins?.length&&!cloudA?.length&&!cloudB?.length)return ()=>{};
  host.style.position="relative";
  const canvas=document.createElement("canvas");
  canvas.setAttribute("aria-hidden","true");
@@ -679,19 +679,30 @@ function drawVolumeProfileOverlay(chart,host,profile){
   raf=0;const dpr=window.devicePixelRatio||1,w=host.clientWidth,h=host.clientHeight;
   if(!w||!h)return;
   canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
-  const scale=chart.priceScale("right"),plotRight=Math.min(w-66,chart.timeScale().width?.()||w-66),maxWidth=Math.min(112,Math.max(48,plotRight*.22));
-  const max=Math.max(1,...profile.bins.map(x=>x.volume));
-  for(const bin of profile.bins){
-   const y=scale.priceToCoordinate(bin.price);if(y==null||!Number.isFinite(y))continue;
-   const next=scale.priceToCoordinate(bin.price+(profile.bins[1]?.price-profile.bins[0]?.price||1));
-   const barH=Math.max(2,Math.min(14,Math.abs((next??(y-5))-y)*.82));
-   const width=maxWidth*bin.volume/max;
-   const inValueArea=bin.price>=profile.valueAreaLow&&bin.price<=profile.valueAreaHigh;
-   ctx.fillStyle=Math.abs(bin.price-profile.poc)<1e-9?"rgba(217,148,45,.58)":inValueArea?"rgba(66,133,180,.30)":"rgba(148,163,184,.20)";
-   ctx.fillRect(Math.max(0,plotRight-width),y-barH/2,width,barH);
+  const scale=chart.priceScale("right"),plotRight=Math.min(w-66,chart.timeScale().width?.()||w-66);
+  if(cloudA?.length&&cloudB?.length){
+   const byTime=new Map(cloudB.map(p=>[p.time,p.value])),points=cloudA.filter(p=>byTime.has(p.time));
+   for(let i=1;i<points.length;i++){
+    const a0=points[i-1],a1=points[i],b0={time:a0.time,value:byTime.get(a0.time)},b1={time:a1.time,value:byTime.get(a1.time)};
+    const x0=chart.timeScale().timeToCoordinate(a0.time),x1=chart.timeScale().timeToCoordinate(a1.time),ya0=scale.priceToCoordinate(a0.value),ya1=scale.priceToCoordinate(a1.value),yb0=scale.priceToCoordinate(b0.value),yb1=scale.priceToCoordinate(b1.value);
+    if([x0,x1,ya0,ya1,yb0,yb1].some(v=>v==null||!Number.isFinite(v)))continue;
+    ctx.beginPath();ctx.moveTo(x0,ya0);ctx.lineTo(x1,ya1);ctx.lineTo(x1,yb1);ctx.lineTo(x0,yb0);ctx.closePath();
+    ctx.fillStyle=((a0.value+a1.value)>(b0.value+b1.value))?"rgba(21,151,101,.10)":"rgba(217,75,75,.10)";ctx.fill();
+   }
   }
-  const py=scale.priceToCoordinate(profile.poc);
-  if(py!=null){ctx.strokeStyle="rgba(190,112,22,.95)";ctx.lineWidth=1.2;ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(Math.max(0,plotRight-maxWidth),py);ctx.lineTo(plotRight,py);ctx.stroke();ctx.setLineDash([]);}
+  if(profile?.bins?.length){
+   const maxWidth=Math.min(112,Math.max(48,plotRight*.22)),max=Math.max(1,...profile.bins.map(x=>x.volume));
+   for(const bin of profile.bins){
+    const y=scale.priceToCoordinate(bin.price);if(y==null||!Number.isFinite(y))continue;
+    const next=scale.priceToCoordinate(bin.price+(profile.bins[1]?.price-profile.bins[0]?.price||1));
+    const barH=Math.max(2,Math.min(14,Math.abs((next??(y-5))-y)*.82)),width=maxWidth*bin.volume/max;
+    const inValueArea=bin.price>=profile.valueAreaLow&&bin.price<=profile.valueAreaHigh;
+    ctx.fillStyle=Math.abs(bin.price-profile.poc)<1e-9?"rgba(217,148,45,.58)":inValueArea?"rgba(66,133,180,.30)":"rgba(148,163,184,.20)";
+    ctx.fillRect(Math.max(0,plotRight-width),y-barH/2,width,barH);
+   }
+   const py=scale.priceToCoordinate(profile.poc);
+   if(py!=null){ctx.strokeStyle="rgba(190,112,22,.95)";ctx.lineWidth=1.2;ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(Math.max(0,plotRight-maxWidth),py);ctx.lineTo(plotRight,py);ctx.stroke();ctx.setLineDash([]);}
+  }
  };
  const schedule=()=>{if(!raf)raf=requestAnimationFrame(draw);};
  const ts=chart.timeScale();ts.subscribeVisibleLogicalRangeChange(schedule);
@@ -742,8 +753,8 @@ function drawTradingViewChart(rows,sourceNote,tf){
  if(visible("ema50"))line("EMA 50",emaSeries(closes,50),"#e09a32",2);
  if(visible("ema200"))line("EMA 200",emaSeries(closes,200),"#8b65ad",2);
  if(visible("bb20")){const b=bollinger(closes);line("BB Upper",b.map(x=>x?.upper),"#9aa5b1",1);line("BB Mid",b.map(x=>x?.mid),"#b0bac5",1);line("BB Lower",b.map(x=>x?.lower),"#9aa5b1",1);}
- const indicatorWarnings=[];
- if(visible("ichimoku")){const ichi=window.CommodityChartEngine.ichimoku(valid,26);line("Tenkan 9",ichi.tenkan.map(x=>x.value), "#d34c65",1);line("Kijun 26",ichi.kijun.map(x=>x.value),"#2769b1",1);const spanA=chart.addSeries(L.LineSeries,{title:"Senkou A · +26",color:"#159765",lineWidth:1,priceLineVisible:false,lastValueVisible:false},0);spanA.setData(ichi.senkouA);const spanB=chart.addSeries(L.LineSeries,{title:"Senkou B · +26",color:"#d94b4b",lineWidth:1,priceLineVisible:false,lastValueVisible:false},0);spanB.setData(ichi.senkouB);const chikou=chart.addSeries(L.LineSeries,{title:"Chikou · −26",color:"#8b65ad",lineWidth:1,priceLineVisible:false,lastValueVisible:false},0);chikou.setData(ichi.chikou);}
+ const indicatorWarnings=[];let ichimokuData=null;
+ if(visible("ichimoku")){ichimokuData=window.CommodityChartEngine.ichimoku(valid,26);const tenkan=chart.addSeries(L.LineSeries,{title:"Tenkan 9",color:"#d34c65",lineWidth:1,priceLineVisible:false},0);tenkan.setData(ichimokuData.tenkan);const kijun=chart.addSeries(L.LineSeries,{title:"Kijun 26",color:"#2769b1",lineWidth:1,priceLineVisible:false},0);kijun.setData(ichimokuData.kijun);const spanA=chart.addSeries(L.LineSeries,{title:"Senkou A · +26",color:"#159765",lineWidth:1,priceLineVisible:false,lastValueVisible:false},0);spanA.setData(ichimokuData.senkouA);const spanB=chart.addSeries(L.LineSeries,{title:"Senkou B · +26",color:"#d94b4b",lineWidth:1,priceLineVisible:false,lastValueVisible:false},0);spanB.setData(ichimokuData.senkouB);const chikou=chart.addSeries(L.LineSeries,{title:"Chikou · −26",color:"#8b65ad",lineWidth:1,priceLineVisible:false,lastValueVisible:false},0);chikou.setData(ichimokuData.chikou);}
  const isIntraday=["4h","1h","15m","5m","1m"].includes(tf);
  if(visible("vwap")){if(isIntraday)line("Session VWAP · UTC day",vwapSeries(valid),"#16a6a0",2);else indicatorWarnings.push("VWAP chỉ hiển thị trên khung intraday; khung ngày không có dữ liệu phiên để tính.");}
  let volumeProfile=null;if(visible("vp24")){volumeProfile=window.CommodityChartEngine.buildVolumeProfile(valid,36,.70);indicatorWarnings.push("Volume Profile 36 bins · phân bổ đều volume trong biên độ High–Low mỗi nến (ước lượng OHLC), không phải dữ liệu tick.");}
@@ -757,7 +768,7 @@ function drawTradingViewChart(rows,sourceNote,tf){
  if(keepRange){try{chart.timeScale().setVisibleLogicalRange(keepRange);}catch(e){chart.timeScale().setVisibleLogicalRange({from:Math.max(0,valid.length-bars),to:valid.length+28});}}
  else chart.timeScale().setVisibleLogicalRange({from:Math.max(0,valid.length-bars),to:valid.length+28});
  chartLastSymbol=selected;chartLastTf=tf;
- if(volumeProfile)tvProfileOverlayCleanup=drawVolumeProfileOverlay(chart,host,volumeProfile);
+ if(volumeProfile||ichimokuData)tvProfileOverlayCleanup=drawChartVisualOverlays(chart,host,volumeProfile,ichimokuData?.senkouA,ichimokuData?.senkouB);
  if(tvChartResize)window.removeEventListener("resize",tvChartResize);tvChartResize=()=>{if(tvChart)tvChart.applyOptions({width:host.clientWidth||600});};window.addEventListener("resize",tvChartResize);
  updateTechnicalSignals(closes,highs,lows);renderClassicPatterns(valid.map(r=>({...r,date:new Date(r.time*1000).toISOString().slice(0,10)})));
  const firstDate=new Date(valid[0].time*1000).toISOString().slice(0,10),lastDate=new Date(valid.at(-1).time*1000).toISOString().slice(0,10);
