@@ -116,7 +116,7 @@ function render(){
  const available=rows.filter(x=>Number.isFinite(x.changePct));
  const up=[...available].sort((a,b)=>b.changePct-a.changePct)[0],down=[...available].sort((a,b)=>a.changePct-b.changePct)[0];
  $("movers").innerHTML=up?'<span class="red">'+(assets[down.symbol]?.name||down.name)+' '+fmt(down.changePct,2)+'%</span> giảm mạnh nhất; <span class="green">'+(assets[up.symbol]?.name||up.name)+' +'+fmt(up.changePct,2)+'%</span> tăng mạnh nhất':'Chưa đủ dữ liệu biến động để xác định điểm nhấn.';
- $("highlow").textContent=market?.instruments?.filter(x=>x.latest).length+" hợp đồng có dữ liệu lịch sử; giá được lấy theo phiên gần nhất.";
+ $("highlow").textContent=market?.instruments?.filter(x=>x.latest).length+" mặt hàng futures liên tục có dữ liệu phiên gần nhất; đây không phải số hợp đồng tháng FireAnt.";
  $("updated").textContent=market?.updatedAt?new Date(market.updatedAt).toLocaleDateString("vi-VN"):"—";
 }
 let fireAntCatalog=[];
