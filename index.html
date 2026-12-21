@@ -88,6 +88,12 @@
 <div id="list"></div>
 <div id="datahealth" class="healthbox">Kiểm tra sức khỏe dữ liệu đang chờ API…</div>
 <div id="signalAuditLog" class="healthbox" aria-live="polite">Signal Audit Log đang chờ dữ liệu…</div>
+<div id="signalReplay" class="healthbox" aria-live="polite">
+ <b>SIGNAL REPLAY · KIỂM ĐỊNH NHẬT KÝ</b>
+ <p style="font-size:12px;color:#68717a">Chạy bộ tự kiểm tra dữ liệu mẫu và phát lại thống kê từ Audit Log hiện có. Chỉ đọc dữ liệu; không tạo tín hiệu mới, không thay đổi giá và không đặt lệnh.</p>
+ <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="signalReplayRun" type="button" style="border:1px solid #d5dbe1;border-radius:8px;background:#fff;padding:8px 11px">Chạy Replay & Self-test</button><button id="signalReplayExport" type="button" disabled style="border:1px solid #d5dbe1;border-radius:8px;background:#fff;padding:8px 11px">Xuất báo cáo Replay</button></div>
+ <div id="signalReplayResult" style="margin-top:8px;font-size:12px">Chưa chạy kiểm định.</div>
+</div>
 <div id="status" class="status">Đang tải dữ liệu giá cuối ngày…</div>
 <section id="chartbox" class="chartbox"><div class="charthead"><h2 id="charttitle">Biểu đồ nến</h2><button id="homechart">⌂ Danh sách</button><select id="interval" aria-label="Khung nến"><option value="1D">Nến 1D</option><option value="1W">Nến 1W</option><option value="1M">Nến 1M</option><option value="4h">Nến 4H</option><option value="1h">Nến 1H</option><option value="15m">Nến 15P</option><option value="5m">Nến 5P</option><option value="1m">Nến 1P</option></select><select id="range" aria-label="Khoảng xem"><option value="63" selected>3 tháng</option><option value="126">6 tháng</option><option value="252">1 năm</option><option value="756">3 năm</option><option value="1260">5 năm</option><option value="all">Toàn bộ</option></select><button id="zoomout" aria-label="Thu nhỏ">−</button><button id="zoomin" aria-label="Phóng to">+</button><button id="fitchart">Vừa màn hình</button><button id="fullscreenchart">⛶</button><button id="closechart">×</button></div><div class="modebar"><b>Chế độ chỉ báo miễn phí</b><select id="indicatorMode"><option value="basic" selected>Cơ bản</option><option value="advanced">Nâng cao</option><option value="pro">Chuyên nghiệp</option></select><span id="modeHint">EMA · RSI · MACD</span></div>
 <div class="indicatorbar">
@@ -225,6 +231,40 @@ function renderSignalAuditLog(){
  const exportBtn=$("signalAuditExport");if(exportBtn)exportBtn.addEventListener("click",()=>{const blob=new Blob([JSON.stringify(log,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="commodity-radar-signal-audit-"+new Date().toISOString().slice(0,10)+".json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);});
  const clearBtn=$("signalAuditClear");if(clearBtn)clearBtn.addEventListener("click",()=>{if(!confirm("Xóa toàn bộ Signal Audit Log đã lưu trên thiết bị này?"))return;localStorage.removeItem(SIGNAL_AUDIT_KEY);localStorage.removeItem(SIGNAL_AUDIT_KEY+".lastRun");renderSignalAuditLog();});
 }
+
+
+let lastSignalReplayReport=null;
+function buildSignalReplayReport(){
+ const stamp="2026-01-01T00:00:00.000Z";
+ const validPass={eventId:"replay-pass",runId:"replay-run",symbol:"TEST_PASS",decision:"PASS",checkedAt:stamp,reasonCodes:[],signal:"NO_SIGNAL"};
+ const validBlock={eventId:"replay-block",runId:"replay-run",symbol:"TEST_BLOCK",decision:"BLOCK",checkedAt:stamp,reasonCodes:["QUALITY_FAIL"],signal:"BLOCKED_NO_BUY"};
+ const invalidBlock={...validBlock,eventId:"replay-invalid",signal:"BUY"};
+ const cases=[
+  ["PASS hợp lệ",validateSignalAuditEvent(validPass)===true],
+  ["BLOCK hợp lệ",validateSignalAuditEvent(validBlock)===true],
+  ["Từ chối BLOCK gắn nhãn BUY",validateSignalAuditEvent(invalidBlock)===false],
+  ["Từ chối bản ghi thiếu eventId",validateSignalAuditEvent({...validPass,eventId:""})===false],
+  ["Từ chối decision không hợp lệ",validateSignalAuditEvent({...validPass,decision:"BUY"})===false]
+ ];
+ const source=readSignalAuditLog(),seen=new Set(),unique=[];
+ let duplicates=0;
+ for(const event of source){if(!validateSignalAuditEvent(event)){continue;}if(seen.has(event.eventId)){duplicates++;continue;}seen.add(event.eventId);unique.push(event);}
+ const pass=unique.filter(x=>x.decision==="PASS").length,block=unique.filter(x=>x.decision==="BLOCK").length;
+ return {schema:"commodity-radar-signal-replay-v1",generatedAt:new Date().toISOString(),mode:"READ_ONLY_NO_TRADE_EXECUTION",selfTests:cases.map(([name,passed])=>({name,passed})),source:{storedValidEvents:source.length,uniqueEvents:unique.length,duplicatesIgnored:duplicates,pass,block,blockedNoBuy:unique.filter(x=>x.decision==="BLOCK"&&x.signal==="BLOCKED_NO_BUY").length},replay:{eventsReplayed:unique.length,decisionCounts:{PASS:pass,BLOCK:block},buyOrdersCreated:0,marketDataMutated:false}};
+}
+function runSignalReplay(){
+ const report=buildSignalReplayReport();lastSignalReplayReport=report;
+ const passed=report.selfTests.filter(x=>x.passed).length,total=report.selfTests.length;
+ const detail=report.selfTests.map(x=>'<div style="color:'+(x.passed?'#16804b':'#b42318')+'">'+(x.passed?'✓':'✕')+' '+auditEscape(x.name)+'</div>').join("");
+ $("signalReplayResult").innerHTML='<b>Self-test: '+passed+'/'+total+' '+(passed===total?'PASS':'FAIL')+'</b><div style="margin:7px 0">Replay '+report.replay.eventsReplayed+' bản ghi · PASS '+report.source.pass+' · BLOCK '+report.source.block+' · Trùng bỏ qua '+report.source.duplicatesIgnored+'</div>'+detail+'<small style="display:block;margin-top:7px;color:#68717a">Chế độ chỉ đọc · BUY orders created: 0 · dữ liệu thị trường không bị thay đổi.</small>';
+ $("signalReplayExport").disabled=false;
+}
+$("signalReplayRun")?.addEventListener("click",runSignalReplay);
+$("signalReplayExport")?.addEventListener("click",()=>{
+ if(!lastSignalReplayReport)return;
+ const blob=new Blob([JSON.stringify(lastSignalReplayReport,null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="commodity-radar-signal-replay-"+new Date().toISOString().slice(0,10)+".json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+});
 
 function bindDataHealthControls(){
  const filter=$("dataHealthFilter"),exportBtn=$("dataHealthExport");
