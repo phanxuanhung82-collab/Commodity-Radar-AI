@@ -33,6 +33,17 @@
  <div id="massiveDetail" style="margin-top:8px;font-size:12px;color:#68717a">Chưa kiểm tra Massive.</div>
  <div id="massiveCoverage" style="margin-top:10px;font-size:12px;line-height:1.6;color:#59636e">Đối chiếu độ phủ 25 mặt hàng sẽ hiển thị sau khi tải danh mục Massive.</div>
 </section>
+<section id="icePanel" class="healthbox" style="margin:10px 16px;padding:12px 14px">
+ <b>ICE FUTURES US · DATABENTO</b>
+ <p id="iceHelp" style="margin:7px 0">Nguồn lịch sử riêng cho ICE: KC Coffee, CC Cocoa, CT Cotton, SB Sugar, OJ Orange Juice. Cần DATABENTO_API_KEY và quyền dataset IFUS.IMPACT; dữ liệu lịch sử tính phí theo mức sử dụng.</p>
+ <div style="display:flex;gap:8px;flex-wrap:wrap">
+  <input id="iceSymbol" aria-label="Raw symbol ICE" placeholder="Raw symbol hợp đồng, ví dụ CC FMU0025!" style="flex:1;min-width:190px;border:1px solid #d5dbe1;border-radius:8px;padding:9px;font:inherit">
+  <input id="iceStart" type="date" value="2026-01-01" aria-label="Ngày bắt đầu ICE" style="border:1px solid #d5dbe1;border-radius:8px;padding:8px;font:inherit">
+  <input id="iceEnd" type="date" value="2026-12-20" aria-label="Ngày kết thúc ICE" style="border:1px solid #d5dbe1;border-radius:8px;padding:8px;font:inherit">
+  <button id="iceLoad" type="button" style="border:1px solid #d5dbe1;border-radius:8px;background:#fff;padding:9px 12px;font:inherit">Tải OHLCV ngày</button>
+ </div>
+ <div id="iceDetail" style="margin-top:8px;font-size:12px;color:#68717a">Chưa truy vấn Databento. Cần raw symbol chính xác của hợp đồng ICE; không dùng mã Yahoo continuous làm raw symbol.</div>
+</section>
 <section class="highlight"><h2>✦ ĐIỂM NHẤN</h2><p id="movers">Đang tổng hợp biến động hàng hóa…</p><p id="highlow">—</p></section>
 <div id="list"></div>
 <div id="datahealth" class="healthbox">Kiểm tra sức khỏe dữ liệu đang chờ API…</div>
@@ -458,5 +469,29 @@ $("search").addEventListener("input",render);$("refresh").addEventListener("clic
 ["rsiLow","rsiHigh"].forEach(id=>$(id).addEventListener("change",drawChart));$("signalAlerts").addEventListener("change",()=>{if(selected){try{localStorage.setItem("commodity-alert-enabled-"+selected,$("signalAlerts").checked?"1":"0");}catch(e){}}drawChart();});
 $("indicatorMode").addEventListener("change",()=>{const mode=$("indicatorMode").value,p={basic:["ma10","ma50","ma100","ma200","ema21","rsi14","macd"],advanced:["ma10","ma20","ma50","ma100","ma200","ema9","ema21","ema50","ema200","bb20","ichimoku","rsi14","macd","vwap"],pro:["ma10","ma20","ma50","ma100","ma200","ema9","ema21","ema50","ema200","bb20","ichimoku","rsi14","macd","vwap","obv","atr14","cci20","adx14","mfi14","vp24"]},ids=indicatorIds;ids.forEach(id=>$(id).checked=p[mode].includes(id));$("modeHint").textContent=mode==="basic"?"MA/EMA trên giá · Volume · MACD · RSI":mode==="advanced"?"Bollinger · Ichimoku · VWAP": "Toàn bộ chỉ báo miễn phí đang hỗ trợ";saveIndicatorPrefs();drawChart();});$("zoomin").addEventListener("click",()=>zoomChartAt(chartZoom*1.5));$("zoomout").addEventListener("click",()=>zoomChartAt(chartZoom/1.5));$("chartzoomin").addEventListener("click",()=>zoomChartAt(chartZoom*1.5));$("chartzoomout").addEventListener("click",()=>zoomChartAt(chartZoom/1.5));$("charthome").addEventListener("click",()=>$("homechart").click());$("fitchart").addEventListener("click",()=>{chartZoom=1;chartPanOffset=0;if(tvChart)tvChart.timeScale().fitContent();else drawChart();});$("homechart").addEventListener("click",()=>{selected=null;$("chartbox").classList.remove("show","fullscreen");$("list").scrollIntoView({behavior:"smooth",block:"start"});});$("closechart").addEventListener("click",()=>$("chartbox").classList.remove("show","fullscreen"));$("fullscreenchart").addEventListener("click",()=>{$("chartbox").classList.toggle("fullscreen");drawChart();});
 $("back").addEventListener("click",()=>{if($("chartbox").classList.contains("show")){$("homechart").click();return;}window.scrollTo({top:0,behavior:"smooth"});});
+async function loadIceHistory(){
+ const button=$("iceLoad"),help=$("iceHelp"),symbol=$("iceSymbol").value.trim(),start=$("iceStart").value,end=$("iceEnd").value;
+ if(!symbol){$("iceDetail").textContent="Nhập raw symbol hợp đồng ICE trước.";return;}
+ if(!start||!end||start>=end){$("iceDetail").textContent="Chọn ngày kết thúc sau ngày bắt đầu.";return;}
+ button.disabled=true;help.textContent="Đang truy vấn ICE Futures US qua Databento…";
+ try{
+  const url="/api/databento?dataset=IFUS.IMPACT&symbol="+encodeURIComponent(symbol)+"&start="+encodeURIComponent(start)+"&end="+encodeURIComponent(end);
+  const response=await fetch(url,{cache:"no-store",signal:AbortSignal.timeout(30000)});
+  const d=await response.json().catch(()=>({}));
+  if(d.status==="AUTH_REQUIRED"){help.textContent="Chưa kết nối: thiếu DATABENTO_API_KEY trong Vercel Preview.";return;}
+  if(!response.ok||d.ok===false)throw new Error(d.error||("HTTP "+response.status));
+  const candles=d.candles||[];
+  $("iceDetail").textContent="Dataset "+d.dataset+" · "+d.symbol+" · "+candles.length+" nến · "+(candles[0]?.date||"—")+" → "+(candles.at(-1)?.date||"—");
+  if(candles.length<2){help.textContent="API đã phản hồi nhưng không có đủ 2 nến OHLCV hợp lệ. Kiểm tra raw symbol, quyền dataset và ngày.";return;}
+  $("charttitle").textContent="Databento · ICE · "+symbol;
+  $("chartbox").classList.add("show");
+  $("chartnote").textContent="Databento ICE Futures US · "+candles.length+" nến OHLCV ngày · lịch sử, không phải realtime. Hợp đồng riêng, không ghép vào chuỗi liên tục.";
+  drawTradingViewChart(candles," · Databento ICE · "+symbol,"1D");
+  $("chartbox").scrollIntoView({behavior:"smooth",block:"start"});
+  help.textContent="Đã nhận OHLCV lịch sử. Kiểm tra chi phí sử dụng Databento trước khi mở rộng truy vấn.";
+ }catch(e){help.textContent="Không tải được dữ liệu ICE: "+String(e.message||e);}
+ finally{button.disabled=false;}
+}
+$("iceLoad").addEventListener("click",loadIceHistory);
 load();loadFireAntStatus();
 </script></body></html>
