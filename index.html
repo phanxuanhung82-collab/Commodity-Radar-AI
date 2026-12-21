@@ -9,6 +9,7 @@
 <button class="active" data-cat="all">Tất cả</button><button data-cat="agri">Nông sản</button><button data-cat="metals">Kim loại</button><button data-cat="energy">Năng lượng</button><button data-cat="softs">Nguyên liệu mềm</button><button data-cat="livestock">Chăn nuôi</button><button data-cat="other">Khác</button>
 </nav>
 <div class="fxline"><span id="fxstatus">Tỷ giá USD/VND đang tải…</span><span id="updated">—</span></div>
+<div id="dualstatus" class="healthbox" style="margin:10px 16px;padding:12px 14px">Dual Data Engine: đang kiểm tra kết nối FireAnt…</div>
 <section class="highlight"><h2>✦ ĐIỂM NHẤN</h2><p id="movers">Đang tổng hợp biến động hàng hóa…</p><p id="highlow">—</p></section>
 <div id="list"></div>
 <div id="datahealth" class="healthbox">Kiểm tra sức khỏe dữ liệu đang chờ API…</div>
@@ -93,6 +94,21 @@ function render(){
  $("movers").innerHTML=up?'<span class="red">'+(assets[down.symbol]?.name||down.name)+' '+fmt(down.changePct,2)+'%</span> giảm mạnh nhất; <span class="green">'+(assets[up.symbol]?.name||up.name)+' +'+fmt(up.changePct,2)+'%</span> tăng mạnh nhất':'Chưa đủ dữ liệu biến động để xác định điểm nhấn.';
  $("highlow").textContent=market?.instruments?.filter(x=>x.latest).length+" hợp đồng có dữ liệu lịch sử; giá được lấy theo phiên gần nhất.";
  $("updated").textContent=market?.updatedAt?new Date(market.updatedAt).toLocaleDateString("vi-VN"):"—";
+}
+async function loadFireAntStatus(){
+ const el=$("dualstatus");if(!el)return;
+ try{
+  const r=await fetch("/api/fireant?action=overview",{cache:"no-store"});
+  const d=await r.json();
+  if(d.status==="AUTH_REQUIRED"){
+   el.innerHTML='<b>DUAL DATA ENGINE</b> · FireAnt: <b>CHƯA KẾT NỐI</b><br><small>Đã có adapter danh mục hợp đồng và lịch sử. Cần OAuth2 FireAnt (scope symbols-read). Nguồn futures liên tục vẫn hoạt động độc lập.</small>';
+   el.classList.add("healthwarn");return;
+  }
+  if(!r.ok||!d.ok)throw new Error(d.error||"FireAnt unavailable");
+  const count=d.contractCatalog?.length||0;
+  el.innerHTML='<b>DUAL DATA ENGINE</b> · FireAnt: <b>ĐÃ KẾT NỐI</b> · '+count+' hợp đồng cụ thể<br><small>Đã tải danh mục hợp đồng; chưa bật giá realtime. Futures liên tục vẫn là nguồn phân tích lịch sử.</small>';
+  el.classList.remove("healthwarn");
+ }catch(e){el.innerHTML='<b>DUAL DATA ENGINE</b> · FireAnt: <b>CHƯA ĐỌC ĐƯỢC</b><br><small>'+String(e.message||e).replace(/[<>&]/g,"")+'. Không ảnh hưởng nguồn futures liên tục.</small>';el.classList.add("healthwarn");}
 }
 async function load(){
  if(isLoadingMarket)return;isLoadingMarket=true;lastAutoRefresh=Date.now();
@@ -238,5 +254,5 @@ $("search").addEventListener("input",render);$("refresh").addEventListener("clic
 ["rsiLow","rsiHigh"].forEach(id=>$(id).addEventListener("change",drawChart));$("signalAlerts").addEventListener("change",()=>{if(selected){try{localStorage.setItem("commodity-alert-enabled-"+selected,$("signalAlerts").checked?"1":"0");}catch(e){}}drawChart();});
 $("indicatorMode").addEventListener("change",()=>{const mode=$("indicatorMode").value,p={basic:["ma10","ma50","ma100","ma200","ema21","rsi14","macd"],advanced:["ma10","ma20","ma50","ma100","ma200","ema9","ema21","ema50","ema200","bb20","ichimoku","rsi14","macd","vwap"],pro:["ma10","ma20","ma50","ma100","ma200","ema9","ema21","ema50","ema200","bb20","ichimoku","rsi14","macd","vwap","obv","atr14","cci20","adx14","mfi14","vp24"]},ids=indicatorIds;ids.forEach(id=>$(id).checked=p[mode].includes(id));$("modeHint").textContent=mode==="basic"?"MA/EMA trên giá · Volume · MACD · RSI":mode==="advanced"?"Bollinger · Ichimoku · VWAP": "Toàn bộ chỉ báo miễn phí đang hỗ trợ";saveIndicatorPrefs();drawChart();});$("zoomin").addEventListener("click",()=>zoomChartAt(chartZoom*1.5));$("zoomout").addEventListener("click",()=>zoomChartAt(chartZoom/1.5));$("chartzoomin").addEventListener("click",()=>zoomChartAt(chartZoom*1.5));$("chartzoomout").addEventListener("click",()=>zoomChartAt(chartZoom/1.5));$("charthome").addEventListener("click",()=>$("homechart").click());$("fitchart").addEventListener("click",()=>{chartZoom=1;chartPanOffset=0;if(tvChart)tvChart.timeScale().fitContent();else drawChart();});$("homechart").addEventListener("click",()=>{selected=null;$("chartbox").classList.remove("show","fullscreen");$("list").scrollIntoView({behavior:"smooth",block:"start"});});$("closechart").addEventListener("click",()=>$("chartbox").classList.remove("show","fullscreen"));$("fullscreenchart").addEventListener("click",()=>{$("chartbox").classList.toggle("fullscreen");drawChart();});
 $("back").addEventListener("click",()=>{if($("chartbox").classList.contains("show")){$("homechart").click();return;}window.scrollTo({top:0,behavior:"smooth"});});
-load();
+load();loadFireAntStatus();
 </script></body></html>
