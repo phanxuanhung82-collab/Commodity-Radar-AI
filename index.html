@@ -674,7 +674,32 @@ if(recentL.length>=3){const [a,b,c]=recentL.slice(-3);if(b.i-a.i>=4&&c.i-b.i>=4&
 const start=Math.max(0,n-55),window=rows.slice(start);if(window.length>=35){const ranges=[];for(let k=0;k<3;k++){const seg=window.slice(Math.floor(k*window.length/3),Math.floor((k+1)*window.length/3));if(seg.length<5)continue;const hi=Math.max(...seg.map(x=>x.high)),lo=Math.min(...seg.map(x=>x.low));ranges.push((hi-lo)/Math.max(lo,1e-9));}if(ranges.length===3&&ranges[0]>ranges[1]*1.08&&ranges[1]>ranges[2]*1.05&&ranges[2]<.12){const v1=volAvg(start,start+Math.floor(window.length/3)-1),v3=volAvg(start+Math.floor(2*window.length/3),n-1);add("VCP – nền co hẹp",last>Math.max(...highs.slice(-15,-1))?"Đã vượt đỉnh nền":"Đang co hẹp / chờ pivot","Biên độ 3 nhịp: "+ranges.map(x=>(x*100).toFixed(1)+"%").join(" → ")+". Khối lượng "+(v3<v1?"đang giảm":"chưa co hẹp rõ")+".");}}
 return out;}
 function renderClassicPatterns(rows){const found=detectClassicPatterns(rows);$("patternSummary").textContent=found.length?found.length+" mẫu hình cần theo dõi":"Chưa phát hiện mẫu hình rõ";$("patternResults").innerHTML=found.length?found.map(p=>'<div class="patternitem"><b>'+p.name+' · '+p.state+'</b><span class="patternmuted">'+p.detail+'</span></div>').join(""):"Chưa phát hiện mẫu hình đủ điều kiện trong dữ liệu hiện có. Không đồng nghĩa chắc chắn không có mô hình.";}
-function updateTechnicalSignals(closes,highs,lows,volumes=[]){
+let mtfAutoLoadKey="",mtfAutoLoadPromise=null,lastSignalSnapshot=null;
+async function ensureMtfFrames(symbol){
+ const key=symbol+"_mtf";
+ if(mtfAutoLoadKey===key&&["4h","1h","15m"].every(tf=>intradayCache[symbol+"_"+tf]?.candles?.length))return true;
+ if(mtfAutoLoadPromise)return mtfAutoLoadPromise;
+ mtfAutoLoadKey=key;
+ mtfAutoLoadPromise=(async()=>{
+  const frames=["4h","1h","15m"];
+  const results=await Promise.allSettled(frames.map(async tf=>{
+   const cacheKey=symbol+"_"+tf;
+   if(intradayCache[cacheKey]?.candles?.length&&Date.now()-intradayCache[cacheKey].at<60000)return;
+   const response=await fetch("/api/intraday?symbol="+encodeURIComponent(symbol)+"&interval="+tf,{cache:"no-store"});
+   const payload=await response.json();
+   if(!response.ok||!payload.ok||!Array.isArray(payload.candles)||payload.candles.length<30)throw new Error(payload.error||"Thiếu ít nhất 30 nến "+tf);
+   intradayCache[cacheKey]={at:Date.now(),candles:payload.candles,provider:payload.provider};
+  }));
+  const failed=results.map((r,i)=>r.status==="rejected"?frames[i]+": "+r.reason.message:null).filter(Boolean);
+  const snap=lastSignalSnapshot;
+  if(snap&&selected===symbol)updateTechnicalSignals(snap.closes,snap.highs,snap.lows,snap.volumes,true);
+  return failed;
+ })().finally(()=>{mtfAutoLoadPromise=null;});
+ return mtfAutoLoadPromise;
+}
+function updateTechnicalSignals(closes,highs,lows,volumes=[],skipAutoLoad=false){
+ lastSignalSnapshot={closes:[...closes],highs:[...highs],lows:[...lows],volumes:[...volumes]};
+ if(!skipAutoLoad&&selected)ensureMtfFrames(selected);
  const n=closes.length,summary=$("signalSummary"),side=$("tradeSide"),scoreEl=$("tradeScore"),reasonEl=$("tradeReason"),card=$("tradeSignal");
  if(n<30){summary.textContent="Thiếu dữ liệu";side.textContent="WAIT · CHƯA ĐỦ LỊCH SỬ";scoreEl.textContent="Điểm: —/100";reasonEl.textContent="Cần tối thiểu 30 nến hợp lệ.";return;}
  const evaluate=(cs,hs,ls,vs=[])=>{if(cs.length<30)return null;const e9=emaSeries(cs,9),e21=emaSeries(cs,21),m=macdSeries(cs),r=rsiSeries(cs),i=cs.length-1,pr=i-1;const rv=Number(r[i]);const up=e9[i]>e21[i]&&e21[i]>=e21[Math.max(0,i-3)],dn=e9[i]<e21[i]&&e21[i]<=e21[Math.max(0,i-3)],mu=m.line[i]>m.signal[i]&&m.hist[i]>m.hist[pr],md=m.line[i]<m.signal[i]&&m.hist[i]<m.hist[pr];const v=Number(vs[i]),v0=vs.slice(Math.max(0,i-20),i).map(Number).filter(Number.isFinite),avg=v0.reduce((a,z)=>a+z,0)/Math.max(1,v0.length),vol=avg>0&&v>=avg*1.2;const bull=(up?30:0)+(mu?25:0)+(rv>50&&rv<70?20:0)+(vol?15:0)+(cs[i]>e21[i]?10:0),bear=(dn?30:0)+(md?25:0)+(rv<50&&rv>30?20:0)+(vol?15:0)+(cs[i]<e21[i]?10:0);return{dir:bull>=70&&bull>bear&&rv<70?"LONG":bear>=70&&bear>bull&&rv>30?"SHORT":bull>bear?"UP":bear>bull?"DOWN":"NEUTRAL",bull,bear,score:Math.max(bull,bear),close:cs[i],rsi:rv};};
