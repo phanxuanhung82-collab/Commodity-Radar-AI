@@ -11,7 +11,7 @@
 <div class="fxline"><span id="fxstatus">Tỷ giá USD/VND đang tải…</span><span id="updated">—</span></div>
 <div id="dualstatus" class="healthbox" style="margin:10px 16px;padding:12px 14px">Dual Data Engine: đang kiểm tra kết nối FireAnt…</div>
 <section id="fireantPanel" class="healthbox" style="margin:10px 16px;padding:12px 14px">
- <b>HỢP ĐỒNG THÁNG · FIREANT</b>
+ <b>HỢP ĐỒNG THÁNG · FIREANT</b><div id="fireantStatus" style="margin-top:7px;font-weight:650">ĐANG KIỂM TRA…</div>
  <p id="fireantHelp" style="margin:7px 0">Tách biệt với chuỗi futures liên tục. Cần kết nối OAuth2 để tải danh mục hợp đồng.</p>
  <div style="display:flex;gap:8px;flex-wrap:wrap">
   <button id="fireantLoad" type="button" style="border:1px solid #d5dbe1;border-radius:8px;background:#fff;padding:9px 12px;font:inherit">Tải danh mục hợp đồng</button>
@@ -21,7 +21,7 @@
  <div id="fireantDetail" style="margin-top:8px;font-size:12px;color:#68717a">Chưa tải dữ liệu hợp đồng.</div>
 </section>
 <section id="massivePanel" class="healthbox" style="margin:10px 16px;padding:12px 14px">
- <b>FUTURES HỢP ĐỒNG THÁNG · MASSIVE</b>
+ <b>FUTURES HỢP ĐỒNG THÁNG · MASSIVE</b><div id="massiveStatus" style="margin-top:7px;font-weight:650">ĐANG KIỂM TRA…</div>
  <p id="massiveHelp" style="margin:7px 0">Nguồn bổ sung độc lập. Cần MASSIVE_API_KEY trong Vercel Preview; Basic có độ trễ dữ liệu.</p>
  <div style="display:flex;gap:8px;flex-wrap:wrap">
   <button id="massiveProducts" type="button" style="border:1px solid #d5dbe1;border-radius:8px;background:#fff;padding:9px 12px;font:inherit">Kiểm tra sản phẩm</button>
@@ -34,7 +34,7 @@
  <div id="massiveCoverage" style="margin-top:10px;font-size:12px;line-height:1.6;color:#59636e">Đối chiếu độ phủ 25 mặt hàng sẽ hiển thị sau khi tải danh mục Massive.</div>
 </section>
 <section id="icePanel" class="healthbox" style="margin:10px 16px;padding:12px 14px">
- <b>ICE FUTURES US · DATABENTO</b>
+ <b>ICE FUTURES US · DATABENTO</b><div id="databentoStatus" style="margin-top:7px;font-weight:650">ĐANG KIỂM TRA…</div>
  <p id="iceHelp" style="margin:7px 0">Nguồn lịch sử riêng cho ICE: KC Coffee, CC Cocoa, CT Cotton, SB Sugar, OJ Orange Juice. Cần DATABENTO_API_KEY và quyền dataset IFUS.IMPACT; dữ liệu lịch sử tính phí theo mức sử dụng.</p>
  <div style="display:flex;gap:8px;flex-wrap:wrap">
   <input id="iceSymbol" aria-label="Raw symbol ICE" placeholder="Raw symbol hợp đồng, ví dụ CC FMU0025!" style="flex:1;min-width:190px;border:1px solid #d5dbe1;border-radius:8px;padding:9px;font:inherit">
@@ -312,6 +312,40 @@ $("massiveProducts").addEventListener("click",loadMassiveProducts);
 $("massiveContracts").addEventListener("click",loadMassiveContracts);
 $("massiveContract").addEventListener("change",()=>{$("massiveHistory").disabled=!$("massiveContract").value;});
 $("massiveHistory").addEventListener("click",loadMassiveHistory);
+function providerBadge(id,label,state,detail){
+ const el=$(id);if(!el)return;
+ const colors={checking:"#667085",missing:"#a66a10",connected:"#16804b",configured:"#a66a10",auth:"#b42318",error:"#b42318"};
+ el.style.color=colors[state]||"#667085";
+ const names={checking:"ĐANG KIỂM TRA",missing:"CHƯA CẤU HÌNH",connected:"KẾT NỐI THÀNH CÔNG",configured:"ĐÃ CẤU HÌNH · CHƯA XÁC THỰC",auth:"XÁC THỰC THẤT BẠI",error:"LỖI KẾT NỐI"};
+ el.textContent=label+": "+(names[state]||"CHƯA RÕ")+(detail?" · "+detail:"");
+}
+async function checkProviderStatuses(){
+ providerBadge("fireantStatus","FireAnt","checking");
+ providerBadge("massiveStatus","Massive","checking");
+ providerBadge("databentoStatus","Databento","checking");
+ try{
+  const r=await fetch("/api/fireant?action=overview",{cache:"no-store"}),d=await r.json();
+  if(d.status==="AUTH_REQUIRED")providerBadge("fireantStatus","FireAnt","missing","thiếu FIREANT_ACCESS_TOKEN");
+  else if(r.ok&&d.ok)providerBadge("fireantStatus","FireAnt","connected",(d.contractCatalog||[]).length+" hợp đồng");
+  else if(d.status==="AUTH_ERROR"||r.status===401||r.status===403)providerBadge("fireantStatus","FireAnt","auth",d.error||"kiểm tra OAuth2/scope");
+  else providerBadge("fireantStatus","FireAnt","error",d.error||"API không phản hồi");
+ }catch(e){providerBadge("fireantStatus","FireAnt","error",String(e.message||e));}
+ try{
+  const codes=[...new Set(radarMassiveMap.map(x=>x[1]))].join(",");
+  const r=await fetch("/api/massive?action=coverage&codes="+encodeURIComponent(codes),{cache:"no-store"}),d=await r.json();
+  if(d.status==="AUTH_REQUIRED")providerBadge("massiveStatus","Massive","missing","thiếu MASSIVE_API_KEY");
+  else if(r.ok&&d.ok)providerBadge("massiveStatus","Massive","connected",(d.matchedCodes||[]).length+"/"+(d.requestedCodes||[]).length+" mã catalog");
+  else if(r.status===401||r.status===403)providerBadge("massiveStatus","Massive","auth",d.error||"API key không hợp lệ/quyền bị từ chối");
+  else providerBadge("massiveStatus","Massive","error",d.error||"API không phản hồi");
+ }catch(e){providerBadge("massiveStatus","Massive","error",String(e.message||e));}
+ try{
+  const r=await fetch("/api/databento?action=status",{cache:"no-store"}),d=await r.json();
+  if(d.status==="AUTH_REQUIRED")providerBadge("databentoStatus","Databento","missing","thiếu DATABENTO_API_KEY");
+  else if(d.status==="CONFIGURED_UNVERIFIED")providerBadge("databentoStatus","Databento","configured","có key; chưa xác thực dataset/chi phí");
+  else if(r.ok&&d.ok)providerBadge("databentoStatus","Databento","connected","status API OK; chưa truy vấn OHLC");
+  else providerBadge("databentoStatus","Databento","error",d.error||"API không phản hồi");
+ }catch(e){providerBadge("databentoStatus","Databento","error",String(e.message||e));}
+}
 async function loadFireAntStatus(){
  const el=$("dualstatus");if(!el)return;
  try{
@@ -648,5 +682,5 @@ async function loadLocalCsvHistory(){
  finally{button.disabled=false;}
 }
 $("csvHistoryLoad").addEventListener("click",loadLocalCsvHistory);
-load();loadFireAntStatus();
+load();loadFireAntStatus();checkProviderStatuses();
 </script></body></html>
