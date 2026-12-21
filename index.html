@@ -184,18 +184,18 @@ $("fireantLoad").addEventListener("click",loadFireAntCatalog);
 $("fireantSelect").addEventListener("change",()=>{$("fireantHistory").disabled=!$("fireantSelect").value;});
 $("fireantHistory").addEventListener("click",loadFireAntHistory);
 const radarMassiveMap=[
- ["GC=F","GC"],["SI=F","SI"],["PL=F","PL"],["PA=F","PA"],["HG=F","HG"],
- ["CL=F","CL"],["BZ=F","BZ"],["NG=F","NG"],["RB=F","RB"],["HO=F","HO"],
- ["ZC=F","ZC"],["ZW=F","ZW"],["ZS=F","ZS"],["KC=F","KC"],["SB=F","SB"],
- ["CC=F","CC"],["CT=F","CT"],["LE=F","LE"],["ZM=F","ZM"],["ZL=F","ZL"],
- ["KE=F","KE"],["OJ=F","OJ"],["HE=F","HE"],["GF=F","GF"],["LBS=F","LB"]
+ ["GC=F","GC","COMEX","direct"],["SI=F","SI","COMEX","direct"],["PL=F","PL","NYMEX","direct"],["PA=F","PA","NYMEX","direct"],["HG=F","HG","COMEX","direct"],
+ ["CL=F","CL","NYMEX","direct"],["BZ=F","BZ","ICE","cross"],["NG=F","NG","NYMEX","direct"],["RB=F","RB","NYMEX","direct"],["HO=F","HO","NYMEX","direct"],
+ ["ZC=F","ZC","CBOT","direct"],["ZW=F","ZW","CBOT","direct"],["ZS=F","ZS","CBOT","direct"],["KC=F","KC","ICE","outside"],["SB=F","SB","ICE","outside"],
+ ["CC=F","CC","ICE","outside"],["CT=F","CT","ICE","outside"],["LE=F","LE","CME","direct"],["ZM=F","ZM","CBOT","direct"],["ZL=F","ZL","CBOT","direct"],
+ ["KE=F","KE","CBOT","direct"],["OJ=F","OJ","ICE","outside"],["HE=F","HE","CME","direct"],["GF=F","GF","CME","direct"],["LBS=F","LBR","CME","verify"]
 ];
 function renderMassiveCoverage(products){
  const found=new Map((products||[]).map(p=>[String(p.product_code||"").toUpperCase(),p]));
- const rows=radarMassiveMap.map(([symbol,code])=>{const a=assets[symbol]||{},p=found.get(code);return {symbol,code,name:a.name||symbol,exchange:a.exchange||"—",p};});
- const yes=rows.filter(x=>x.p),no=rows.filter(x=>!x.p);
- const html=(items)=>items.map(x=>'<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #edf0f2"><span><b>'+x.name+'</b> <small>('+x.symbol+')</small><br><small>'+x.exchange+' · code '+x.code+'</small></span><span style="text-align:right;white-space:nowrap">'+(x.p?'<b style="color:#16804b">Có trong catalog</b>':'<b style="color:#a66a10">Chưa thấy</b>')+(x.p&&x.p.trading_venue?'<br><small>'+x.p.trading_venue+'</small>':'')+'</span></div>').join("");
- $("massiveCoverage").innerHTML='<b>ĐỐI CHIẾU 25 MẶT HÀNG RADAR</b><br><span style="color:#16804b">Có mã sản phẩm trong catalog: '+yes.length+'/25</span> · <span style="color:#a66a10">Chưa thấy mã: '+no.length+'/25</span><p style="margin:7px 0;color:#68717a">Đây là phép đối chiếu product code với catalog API vừa tải, không khẳng định hợp đồng đang giao dịch hay lịch sử có sẵn. “Chưa thấy” cần kiểm tra lại mã/venue; không tự kết luận nguồn không hỗ trợ.</p><details><summary>Hiện các mã đã tìm thấy ('+yes.length+')</summary>'+html(yes)+'</details><details style="margin-top:6px"><summary>Hiện các mã chưa tìm thấy ('+no.length+')</summary>'+html(no)+'</details>';
+ const rows=radarMassiveMap.map(([symbol,code,venue,match])=>{const a=assets[symbol]||{},p=found.get(code);let status="";if(match==="outside")status="outside";else if(match==="cross")status="cross";else if(match==="verify")status="verify";else status=p?"found":"missing";return {symbol,code,venue,match,status,name:a.name||symbol,p};});
+ const counts={found:rows.filter(x=>x.status==="found").length,outside:rows.filter(x=>x.status==="outside").length,cross:rows.filter(x=>x.status==="cross").length,verify:rows.filter(x=>x.status==="verify").length,missing:rows.filter(x=>x.status==="missing").length};
+ const html=(items)=>items.map(x=>{const label={found:"Có trong catalog",outside:"ICE · ngoài phạm vi",cross:"Khác venue · cần xác minh",verify:"Mã mới · cần xác minh",missing:"Chưa thấy trong catalog"}[x.status];const color={found:"#16804b",outside:"#a66a10",cross:"#a66a10",verify:"#a66a10",missing:"#a66a10"}[x.status];return '<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #edf0f2"><span><b>'+x.name+'</b> <small>('+x.symbol+')</small><br><small>Radar: '+x.venue+' · Massive candidate: '+x.code+'</small>'+(x.p&&x.p.trading_venue?'<br><small>Venue trả về: '+x.p.trading_venue+'</small>':'')+'</span><span style="text-align:right;white-space:nowrap"><b style="color:'+color+'">'+label+'</b></span></div>';}).join("");
+ $("massiveCoverage").innerHTML='<b>ĐỐI CHIẾU 25 MẶT HÀNG RADAR</b><br><span style="color:#16804b">Catalog trực tiếp: '+counts.found+'</span> · Ngoài phạm vi ICE: '+counts.outside+' · Khác venue: '+counts.cross+' · Cần xác minh mã: '+counts.verify+' · Chưa thấy: '+counts.missing+'<p style="margin:7px 0;color:#68717a">Massive Futures chỉ bao phủ CME, CBOT, NYMEX và COMEX. Mã Brent BZ bên Massive là NYMEX, không tự xem là cùng chuỗi ICE BZ=F. Gỗ LBR là mã CME hiện hành; cần xác minh quan hệ với chuỗi Yahoo LBS=F. Các trạng thái chỉ đối chiếu catalog, chưa xác nhận hợp đồng đang hoạt động hoặc OHLC.</p><details><summary>Chi tiết 25 mặt hàng</summary>'+html(rows)+'</details>';
 }
 async function loadMassiveProducts(){
  const help=$("massiveHelp"),button=$("massiveProducts"),select=$("massiveProduct");button.disabled=true;help.textContent="Đang kiểm tra danh mục Massive…";
