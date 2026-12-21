@@ -10,6 +10,22 @@
 </nav>
 <div class="fxline"><span id="fxstatus">Tỷ giá USD/VND đang tải…</span><span id="updated">—</span></div>
 <div id="dualstatus" class="healthbox" style="margin:10px 16px;padding:12px 14px">Dual Data Engine: đang kiểm tra kết nối FireAnt…</div>
+<section id="providerConfigPanel" class="healthbox" style="margin:10px 16px;padding:12px 14px">
+ <b>CẤU HÌNH KẾT NỐI NHÀ CUNG CẤP</b>
+ <p style="margin:7px 0">Khóa API chỉ nhập trong Vercel Project → Settings → Environment Variables, chọn môi trường <b>Preview</b>. Không nhập khóa tại ứng dụng và không gửi khóa qua tin nhắn.</p>
+ <div style="font-size:12px;line-height:1.7;color:#59636e">
+  <b>Biến môi trường cần khai báo</b><br>
+  FireAnt: <code>FIREANT_ACCESS_TOKEN</code> · OAuth2 và scope phù hợp do FireAnt cấp.<br>
+  Massive: <code>MASSIVE_API_KEY</code> · kiểm tra gói/quyền Futures trước khi dùng.<br>
+  Databento: <code>DATABENTO_API_KEY</code> · cần quyền dataset <code>IFUS.IMPACT</code>; truy vấn lịch sử có thể phát sinh phí.
+ </div>
+ <p style="margin:8px 0;font-size:12px;color:#59636e">Sau khi lưu biến môi trường, tạo lại Preview deployment để API nhận cấu hình. Trạng thái “đã có key” không đồng nghĩa đã xác thực quyền dữ liệu.</p>
+ <div style="display:flex;gap:8px;flex-wrap:wrap">
+  <a href="https://vercel.com/dashboard" target="_blank" rel="noopener noreferrer" style="border:1px solid #d5dbe1;border-radius:8px;background:#fff;padding:9px 12px;color:inherit;text-decoration:none">Mở Vercel Dashboard</a>
+  <button id="providerRecheck" type="button" style="border:1px solid #d5dbe1;border-radius:8px;background:#fff;padding:9px 12px;font:inherit">Kiểm tra lại 3 nguồn</button>
+ </div>
+ <div id="providerConfigResult" style="margin-top:7px;font-size:12px;color:#68717a">Chưa gửi bất kỳ khóa API nào từ trình duyệt.</div>
+</section>
 <section id="fireantPanel" class="healthbox" style="margin:10px 16px;padding:12px 14px">
  <b>HỢP ĐỒNG THÁNG · FIREANT</b><div id="fireantStatus" style="margin-top:7px;font-weight:650">ĐANG KIỂM TRA…</div>
  <p id="fireantHelp" style="margin:7px 0">Tách biệt với chuỗi futures liên tục. Cần kết nối OAuth2 để tải danh mục hợp đồng.</p>
@@ -682,5 +698,5 @@ async function loadLocalCsvHistory(){
  finally{button.disabled=false;}
 }
 $("csvHistoryLoad").addEventListener("click",loadLocalCsvHistory);
-load();loadFireAntStatus();checkProviderStatuses();
+$("providerRecheck").addEventListener("click",async()=>{const b=$("providerRecheck"),o=$("providerConfigResult");b.disabled=true;o.textContent="Đang kiểm tra trạng thái API…";try{await checkProviderStatuses();o.textContent="Đã kiểm tra lại. Xem trạng thái tại từng thẻ FireAnt, Massive và Databento bên dưới.";}finally{b.disabled=false;}});load();loadFireAntStatus();checkProviderStatuses();
 </script></body></html>
