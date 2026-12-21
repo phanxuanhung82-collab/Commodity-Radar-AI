@@ -60,6 +60,13 @@
   <button id="savedCsvLoad" type="button" style="border:1px solid #d5dbe1;border-radius:8px;background:#fff;padding:9px 12px;font:inherit">Mở dữ liệu đã lưu</button>
   <button id="savedCsvDelete" type="button" style="border:1px solid #d5dbe1;border-radius:8px;background:#fff;padding:9px 12px;font:inherit">Xóa bản lưu</button>
  </div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+  <button id="csvBackupExport" type="button" style="border:1px solid #d5dbe1;border-radius:8px;background:#fff;padding:9px 12px;font:inherit">Sao lưu tất cả JSON</button>
+  <label for="csvBackupFile" style="border:1px solid #d5dbe1;border-radius:8px;background:#fff;padding:9px 12px;font:inherit;display:inline-block">Chọn file sao lưu</label>
+  <input id="csvBackupFile" type="file" accept=".json,application/json" aria-label="Chọn file sao lưu JSON" style="max-width:100%">
+  <button id="csvBackupImport" type="button" style="border:1px solid #d5dbe1;border-radius:8px;background:#fff;padding:9px 12px;font:inherit">Khôi phục dữ liệu</button>
+ </div>
+ <div id="csvBackupDetail" style="margin-top:8px;font-size:12px;color:#68717a">Sao lưu JSON để chuyển dữ liệu CSV sang điện thoại khác. File chỉ chứa lịch sử đã nhập thủ công; không đồng bộ đám mây và không phải nguồn giá.</div>
 </section>
 <section class="highlight"><h2>✦ ĐIỂM NHẤN</h2><p id="movers">Đang tổng hợp biến động hàng hóa…</p><p id="highlow">—</p></section>
 <div id="list"></div>
@@ -574,6 +581,50 @@ async function removeSavedCsvSeries(){
  const id=$("savedCsvSeries").value;if(!id){$("csvHistoryDetail").textContent="Chọn dữ liệu muốn xóa.";return;}
  try{await deleteCsvSeries(id);await refreshSavedCsvSeries();$("csvHistoryDetail").textContent="Đã xóa dữ liệu khỏi bộ nhớ cục bộ của thiết bị.";}catch(e){$("csvHistoryDetail").textContent="Không xóa được: "+String(e.message||e);}
 }
+function validateCsvBackupRecord(x){
+ if(!x||typeof x!=="object"||typeof x.symbol!=="string"||typeof x.kind!=="string"||!Array.isArray(x.candles))throw new Error("Cấu trúc bộ dữ liệu không hợp lệ.");
+ if(!/^[A-Z0-9=._-]{1,24}$/.test(x.symbol)||!["Futures liên tục"].includes(x.kind)&&!/^Hợp đồng tháng /.test(x.kind))throw new Error("Mã hàng hóa hoặc loại chuỗi không hợp lệ.");
+ if(x.candles.length<2||x.candles.length>100000)throw new Error("Số nến phải từ 2 đến 100.000.");
+ const seen=new Set(),candles=x.candles.map(r=>{
+  if(!r||typeof r.date!=="string"||!/^\\d{4}-\\d{2}-\\d{2}$/.test(r.date)||!Number.isFinite(Date.parse(r.date+"T00:00:00Z")))throw new Error("Ngày trong bản sao lưu không hợp lệ.");
+  const v={open:Number(r.open),high:Number(r.high),low:Number(r.low),close:Number(r.close),volume:Number(r.volume??0)};
+  if(!Object.values(v).every(Number.isFinite)||v.open<=0||v.close<=0||v.volume<0||v.high<Math.max(v.open,v.close,v.low)||v.low>Math.min(v.open,v.close))throw new Error("Phát hiện nến OHLC không hợp lệ.");
+  if(seen.has(r.date))throw new Error("Bản sao lưu có ngày trùng.");seen.add(r.date);return {date:r.date,...v};
+ }).sort((a,b)=>a.date.localeCompare(b.date));
+ const contract=String(x.contract||"").slice(0,40),kind=x.kind;
+ if(kind.startsWith("Hợp đồng tháng ")&&!contract)throw new Error("Thiếu mã hợp đồng tháng.");
+ const id=[x.symbol,kind.startsWith("Hợp đồng tháng ")?"contract":"continuous",contract||"continuous"].join("|");
+ return {id,label:String(x.label||x.symbol).slice(0,100),kind,symbol:x.symbol,contract,sourceFile:String(x.sourceFile||"backup.json").slice(0,160),count:candles.length,firstDate:candles[0].date,lastDate:candles.at(-1).date,savedAt:new Date().toISOString(),candles};
+}
+async function exportCsvBackup(){
+ const out=$("csvBackupDetail");
+ try{
+  const series=await listCsvSeries();if(!series.length)throw new Error("Chưa có dữ liệu CSV để sao lưu.");
+  const payload={format:"commodity-radar-local-history",version:1,exportedAt:new Date().toISOString(),series};
+  const blob=new Blob([JSON.stringify(payload)],{type:"application/json"});
+  const url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download="commodity-radar-csv-backup-"+new Date().toISOString().slice(0,10)+".json";
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+  out.textContent="Đã tạo bản sao lưu "+series.length+" bộ dữ liệu. Hãy lưu file JSON an toàn để chuyển sang thiết bị khác.";
+ }catch(e){out.textContent="Không sao lưu được: "+String(e.message||e);}
+}
+async function importCsvBackup(){
+ const file=$("csvBackupFile").files?.[0],out=$("csvBackupDetail"),button=$("csvBackupImport");
+ if(!file){out.textContent="Chọn file JSON sao lưu trước.";return;}
+ button.disabled=true;
+ try{
+  if(file.size>25*1024*1024)throw new Error("File sao lưu vượt giới hạn 25 MB.");
+  const payload=JSON.parse(await file.text());
+  if(payload?.format!=="commodity-radar-local-history"||payload.version!==1||!Array.isArray(payload.series)||payload.series.length>100)throw new Error("Không đúng định dạng sao lưu Commodity Radar (tối đa 100 bộ dữ liệu).");
+  const clean=payload.series.map(validateCsvBackupRecord);
+  for(const record of clean)await saveCsvSeries(record);
+  await refreshSavedCsvSeries();
+  out.textContent="Khôi phục thành công "+clean.length+" bộ dữ liệu. Các mã trùng khóa sẽ được cập nhật bằng bản trong file sao lưu.";
+ }catch(e){out.textContent="Không khôi phục được: "+String(e.message||e);}
+ finally{button.disabled=false;}
+}
+$("csvBackupExport").addEventListener("click",exportCsvBackup);
+$("csvBackupImport").addEventListener("click",importCsvBackup);
 async function loadLocalCsvHistory(){
  const file=$("csvHistoryFile").files?.[0];if(!file){$("csvHistoryDetail").textContent="Chọn file CSV trước.";return;}
  const button=$("csvHistoryLoad");button.disabled=true;
