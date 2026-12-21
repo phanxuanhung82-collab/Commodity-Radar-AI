@@ -184,24 +184,44 @@ function renderDataHealth(){
 const SIGNAL_AUDIT_KEY="commodityRadar.signalAudit.v1";
 const SIGNAL_AUDIT_MAX=1000;
 function auditEscape(value){return String(value??"—").replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));}
-function readSignalAuditLog(){try{const data=JSON.parse(localStorage.getItem(SIGNAL_AUDIT_KEY)||"[]");return Array.isArray(data)?data:[];}catch(_){return [];}}
+function validateSignalAuditEvent(x){
+ if(!x||typeof x!=="object")return false;
+ if(typeof x.eventId!=="string"||!x.eventId||typeof x.runId!=="string"||!x.runId)return false;
+ if(typeof x.symbol!=="string"||!x.symbol||!["PASS","BLOCK"].includes(x.decision))return false;
+ if(!Number.isFinite(Date.parse(x.checkedAt))||!Array.isArray(x.reasonCodes))return false;
+ if(x.decision==="BLOCK"&&x.signal!=="BLOCKED_NO_BUY")return false;
+ return true;
+}
+function readSignalAuditLog(){
+ try{
+  const data=JSON.parse(localStorage.getItem(SIGNAL_AUDIT_KEY)||"[]");
+  if(!Array.isArray(data))return [];
+  const seen=new Set();
+  return data.filter(x=>validateSignalAuditEvent(x)&&!seen.has(x.eventId)&&seen.add(x.eventId)).slice(0,SIGNAL_AUDIT_MAX);
+ }catch(_){return [];}
+}
 function recordSignalAuditLog(rows){
  if(!Array.isArray(rows)||!rows.length)return;
  const runId=String(market?.updatedAt||"").trim();if(!runId)return;
  try{
   if(localStorage.getItem(SIGNAL_AUDIT_KEY+".lastRun")===runId){renderSignalAuditLog();return;}
   const checkedAt=new Date().toISOString();
-  const events=rows.map(x=>{const gate=x.dataQualityGate||{eligible:false,status:"BLOCK",reasons:["GATE_NOT_RETURNED"]};return {eventId:runId+"|"+x.symbol,runId,checkedAt,symbol:x.symbol,name:x.name||x.symbol,decision:gate.eligible===true?"PASS":"BLOCK",decisionStatus:gate.status||"BLOCK",reasonCodes:Array.isArray(gate.reasons)?gate.reasons:["GATE_NOT_RETURNED"],provider:x.provider||market?.provider||"UNKNOWN",sourceDecision:x.sourceDecision||"NOT_SPECIFIED",latestDate:x.latest?.date||null,latestOHLC:x.latest?{open:x.latest.open,high:x.latest.high,low:x.latest.low,close:x.latest.close,volume:x.latest.volume}:null,validBars:Number(x.rows)||0,quality:{invalidOHLC:Number(x.quality?.invalidOHLC)||0,duplicateDates:Number(x.quality?.duplicateDates)||0,zeroVolume:Number(x.quality?.zeroVolume)||0,largeDailyMove:Number(x.quality?.largeDailyMove)||0},score:Number.isFinite(Number(x.score))?Number(x.score):null,signal:x.signal||"NO_SIGNAL",ruleVersion:"DATA_QUALITY_GATE_V1",signalModelVersion:"RADAR_SCORE_V1"};});
-  localStorage.setItem(SIGNAL_AUDIT_KEY,JSON.stringify([...events,...readSignalAuditLog()].slice(0,SIGNAL_AUDIT_MAX)));
+  const existing=readSignalAuditLog(),seen=new Set(existing.map(x=>x.eventId));
+  const events=rows.map(x=>{
+   const gate=x.dataQualityGate||{eligible:false,status:"BLOCK",reasons:["GATE_NOT_RETURNED"]};
+   const passed=gate.eligible===true;
+   return {eventId:runId+"|"+x.symbol,runId,checkedAt,symbol:String(x.symbol||"UNKNOWN"),name:x.name||x.symbol,decision:passed?"PASS":"BLOCK",decisionStatus:passed?(gate.status||"PASS"):"BLOCK",reasonCodes:Array.isArray(gate.reasons)?gate.reasons:["GATE_NOT_RETURNED"],provider:x.provider||market?.provider||"UNKNOWN",sourceDecision:x.sourceDecision||"NOT_SPECIFIED",latestDate:x.latest?.date||null,latestOHLC:x.latest?{open:x.latest.open,high:x.latest.high,low:x.latest.low,close:x.latest.close,volume:x.latest.volume}:null,validBars:Number(x.rows)||0,quality:{invalidOHLC:Number(x.quality?.invalidOHLC)||0,duplicateDates:Number(x.quality?.duplicateDates)||0,zeroVolume:Number(x.quality?.zeroVolume)||0,largeDailyMove:Number(x.quality?.largeDailyMove)||0},score:Number.isFinite(Number(x.score))?Number(x.score):null,signal:passed?(x.signal||"NO_SIGNAL"):"BLOCKED_NO_BUY",ruleVersion:"DATA_QUALITY_GATE_V1",signalModelVersion:"RADAR_SCORE_V1"};
+  }).filter(x=>validateSignalAuditEvent(x)&&!seen.has(x.eventId)&&seen.add(x.eventId));
+  localStorage.setItem(SIGNAL_AUDIT_KEY,JSON.stringify([...events,...existing].slice(0,SIGNAL_AUDIT_MAX)));
   localStorage.setItem(SIGNAL_AUDIT_KEY+".lastRun",runId);
  }catch(e){console.warn("Signal Audit Log local storage unavailable:",e);}
  renderSignalAuditLog();
 }
 function renderSignalAuditLog(){
  const host=$("signalAuditLog");if(!host)return;
- const log=readSignalAuditLog(),latest=log.slice(0,20),pass=log.filter(x=>x.decision==="PASS").length,block=log.filter(x=>x.decision==="BLOCK").length;
+ const log=readSignalAuditLog(),latest=log.slice(0,20),pass=log.filter(x=>x.decision==="PASS").length,block=log.filter(x=>x.decision==="BLOCK").length,invalid=(()=>{try{const raw=JSON.parse(localStorage.getItem(SIGNAL_AUDIT_KEY)||"[]");return Array.isArray(raw)?raw.length-log.length:1;}catch(_){return 1;}})();
  const rows=latest.map(x=>'<tr><td>'+auditEscape(new Date(x.checkedAt).toLocaleString("vi-VN"))+'</td><td><b>'+auditEscape(x.symbol)+'</b><br>'+auditEscape(x.name)+'</td><td style="font-weight:700;color:'+(x.decision==="PASS"?"#16804b":"#b42318")+'">'+auditEscape(x.decision)+'</td><td>'+auditEscape(x.signal)+'</td><td>'+auditEscape(x.reasonCodes.join("; ")||"—")+'</td><td>'+auditEscape(x.provider)+'</td><td style="text-align:right">'+auditEscape(x.validBars)+'</td></tr>').join("");
- host.innerHTML='<b>SIGNAL AUDIT LOG · LỊCH SỬ PASS/BLOCK</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><span style="color:#16804b;font-weight:700">PASS '+pass+'</span><span style="color:#b42318;font-weight:700">BLOCK '+block+'</span><span style="color:#68717a">Lưu trên thiết bị này · tối đa '+SIGNAL_AUDIT_MAX+' sự kiện</span></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button id="signalAuditExport" type="button" style="border:1px solid #d5dbe1;border-radius:8px;background:#fff;padding:8px 11px">Xuất JSON Audit</button><button id="signalAuditClear" type="button" style="border:1px solid #d5dbe1;border-radius:8px;background:#fff;padding:8px 11px">Xóa nhật ký trên thiết bị</button></div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:11px"><thead><tr><th style="text-align:left">Thời điểm</th><th style="text-align:left">Mã</th><th style="text-align:left">Quyết định</th><th style="text-align:left">Phân loại</th><th style="text-align:left">Lý do</th><th style="text-align:left">Nguồn</th><th style="text-align:right">Nến</th></tr></thead><tbody>'+rows+'</tbody></table></div><small style="display:block;margin-top:7px;color:#68717a">Ghi nhận mỗi lần API cập nhật: trạng thái Data Quality Gate, mã lý do, thời điểm, nguồn, OHLC mới nhất, số nến, chỉ số chất lượng, score và phân loại Radar. PASS chỉ có nghĩa dữ liệu vượt cổng chất lượng; không phải lệnh BUY. Nhật ký được lưu cục bộ trong trình duyệt, không đồng bộ máy chủ.</small>';
+ host.innerHTML='<b>SIGNAL AUDIT LOG · LỊCH SỬ PASS/BLOCK</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><span style="color:#16804b;font-weight:700">PASS '+pass+'</span><span style="color:#b42318;font-weight:700">BLOCK '+block+'</span><span style="color:#68717a">Hợp lệ '+log.length+' / '+SIGNAL_AUDIT_MAX+'</span>'+(invalid?'<span style="color:#a66a10">Bỏ qua bản ghi lỗi/trùng: '+invalid+'</span>':'')+'</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button id="signalAuditExport" type="button" style="border:1px solid #d5dbe1;border-radius:8px;background:#fff;padding:8px 11px">Xuất JSON Audit</button><button id="signalAuditClear" type="button" style="border:1px solid #d5dbe1;border-radius:8px;background:#fff;padding:8px 11px">Xóa nhật ký trên thiết bị</button></div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:11px"><thead><tr><th style="text-align:left">Thời điểm</th><th style="text-align:left">Mã</th><th style="text-align:left">Quyết định</th><th style="text-align:left">Phân loại</th><th style="text-align:left">Lý do</th><th style="text-align:left">Nguồn</th><th style="text-align:right">Nến</th></tr></thead><tbody>'+rows+'</tbody></table></div><small style="display:block;margin-top:7px;color:#68717a">Bản ghi được kiểm tra schema và loại trùng theo eventId. BLOCK luôn được ghi thành BLOCKED_NO_BUY trong Audit. PASS chỉ có nghĩa dữ liệu vượt cổng chất lượng; không phải lệnh BUY. Nhật ký lưu cục bộ trong trình duyệt, không đồng bộ máy chủ.</small>';
  const exportBtn=$("signalAuditExport");if(exportBtn)exportBtn.addEventListener("click",()=>{const blob=new Blob([JSON.stringify(log,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="commodity-radar-signal-audit-"+new Date().toISOString().slice(0,10)+".json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);});
  const clearBtn=$("signalAuditClear");if(clearBtn)clearBtn.addEventListener("click",()=>{if(!confirm("Xóa toàn bộ Signal Audit Log đã lưu trên thiết bị này?"))return;localStorage.removeItem(SIGNAL_AUDIT_KEY);localStorage.removeItem(SIGNAL_AUDIT_KEY+".lastRun");renderSignalAuditLog();});
 }
