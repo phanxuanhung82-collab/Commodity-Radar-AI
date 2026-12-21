@@ -87,6 +87,12 @@
 <section class="highlight"><h2>✦ ĐIỂM NHẤN</h2><p id="movers">Đang tổng hợp biến động hàng hóa…</p><p id="highlow">—</p></section>
 <div id="list"></div>
 <div id="datahealth" class="healthbox">Kiểm tra sức khỏe dữ liệu đang chờ API…</div>
+<div id="universeAudit25" class="healthbox" aria-live="polite">
+ <b>UNIVERSE AUDIT · 25 MÃ HÀNG HÓA</b>
+ <p style="font-size:12px;color:#68717a">Đối chiếu danh mục 25 mã với dữ liệu API đang tải; không tự tạo giá hoặc thay thế dữ liệu thiếu.</p>
+ <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="runUniverseAudit25" type="button" style="border:1px solid #d5dbe1;border-radius:8px;background:#fff;padding:8px 11px">Kiểm tra 25 mã</button><button id="exportUniverseAudit25" type="button" disabled style="border:1px solid #d5dbe1;border-radius:8px;background:#fff;padding:8px 11px">Xuất báo cáo JSON</button></div>
+ <div id="universeAudit25Result" style="margin-top:8px;font-size:12px">Chưa chạy kiểm tra.</div>
+</div>
 <div id="signalAuditLog" class="healthbox" aria-live="polite">Signal Audit Log đang chờ dữ liệu…</div>
 <div id="signalReplay" class="healthbox" aria-live="polite">
  <b>SIGNAL REPLAY · KIỂM ĐỊNH NHẬT KÝ</b>
@@ -242,6 +248,49 @@ function renderSignalAuditLog(){
 
 
 let lastSignalReplayReport=null;
+let lastUniverseAudit25=null;
+function runUniverseAudit25(){
+ const expected=Object.keys(assets),items=Array.isArray(market?.instruments)?market.instruments:[],bySymbol=new Map(items.map(x=>[String(x.symbol||""),x]));
+ const today=new Date();today.setUTCHours(0,0,0,0);
+ const results=expected.map(symbol=>{
+  const meta=assets[symbol],x=bySymbol.get(symbol),issues=[];
+  if(!x){issues.push("MISSING_IN_API");return {symbol,name:meta.name,exchange:meta.exchange,status:"BLOCK",issues,provider:null,latestDate:null,bars:0,invalidOHLC:null,gate:null};}
+  const history=Array.isArray(x.history)?x.history:[];
+  const latest=x.latest||history.at(-1)||null;
+  const date=String(latest?.date||"");
+  const age=date&&Number.isFinite(Date.parse(date+"T00:00:00Z"))?Math.max(0,Math.floor((today-new Date(date+"T00:00:00Z"))/86400000)):null;
+  const bars=Number(x.rows)||history.length||0,provider=String(x.provider||"");
+  const invalid=Number(x.quality?.invalidOHLC)||0;
+  if(!date)issues.push("MISSING_LATEST_DATE");
+  if(!Number.isFinite(Number(latest?.close))||Number(latest?.close)<=0)issues.push("INVALID_LATEST_CLOSE");
+  if(age!==null&&age>7)issues.push("STALE_OVER_7_DAYS");
+  if(!bars)issues.push("NO_HISTORY");
+  else if(bars<200)issues.push("HISTORY_UNDER_200_BARS");
+  if(invalid>0)issues.push("INVALID_OHLC_REPORTED");
+  if(!provider)issues.push("PROVIDER_NOT_REPORTED");
+  const gate=x.dataQualityGate;
+  if(!gate||typeof gate.eligible!=="boolean")issues.push("DATA_GATE_NOT_REPORTED");
+  else if(!gate.eligible)issues.push(...(Array.isArray(gate.reasons)&&gate.reasons.length?gate.reasons:["DATA_GATE_BLOCK"]));
+  if(x.sourceDecision==="BACKUP_SELECTED"||/yahoo/i.test(provider))issues.push("FALLBACK_SOURCE");
+  const hard=issues.some(k=>!["FALLBACK_SOURCE"].includes(k));
+  return {symbol,name:meta.name,exchange:meta.exchange,status:hard?"BLOCK":"PASS",issues,provider:provider||null,latestDate:date||null,ageDays:age,bars,invalidOHLC:invalid,gate:gate?{eligible:gate.eligible,status:gate.status||null}:null,sourceDecision:x.sourceDecision||null};
+ });
+ const present=results.filter(x=>bySymbol.has(x.symbol)).length,pass=results.filter(x=>x.status==="PASS").length,block=results.length-pass;
+ const report={schema:"commodity-radar-universe-audit-25-v1",generatedAt:new Date().toISOString(),marketUpdatedAt:market?.updatedAt||null,expectedSymbols:expected.length,apiSymbols:items.length,matched:present,missing:expected.length-present,pass,block,results};
+ lastUniverseAudit25=report;
+ const rows=results.map(x=>'<tr><td>'+auditEscape(x.symbol)+'</td><td>'+auditEscape(x.name)+'</td><td style="font-weight:700;color:'+(x.status==="PASS"?"#16804b":"#b42318")+'">'+x.status+'</td><td>'+auditEscape(x.provider||"—")+'</td><td>'+auditEscape(x.latestDate||"—")+'</td><td>'+x.bars+'</td><td>'+auditEscape(x.issues.join(", ")||"—")+'</td></tr>').join("");
+ $("universeAudit25Result").innerHTML='<b>Kết quả: '+pass+'/'+expected.length+' PASS · '+block+' BLOCK</b><div style="margin:5px 0">Khớp API '+present+'/'+expected.length+' mã · Thiếu '+(expected.length-present)+' mã · Tổng API trả về '+items.length+' mã.</div><div style="overflow:auto;max-height:420px"><table style="width:100%;border-collapse:collapse;font-size:11px"><thead><tr><th>Mã</th><th>Hàng hóa</th><th>Gate</th><th>Nguồn</th><th>Ngày giá</th><th>Nến</th><th>Vấn đề</th></tr></thead><tbody>'+rows+'</tbody></table></div><small style="display:block;margin-top:7px;color:#68717a">PASS yêu cầu có giá hợp lệ, dữ liệu không quá 7 ngày, tối thiểu 200 nến, không báo OHLC lỗi, có nguồn và Data Gate PASS. Nguồn fallback được đánh dấu riêng nhưng không tự động BLOCK nếu các điều kiện khác đạt.</small>';
+ $("exportUniverseAudit25").disabled=false;
+}
+$("runUniverseAudit25")?.addEventListener("click",()=>{
+ if(!market){$("universeAudit25Result").textContent="Chưa có dữ liệu API. Hãy tải lại Radar trước.";return;}
+ runUniverseAudit25();
+});
+$("exportUniverseAudit25")?.addEventListener("click",()=>{
+ if(!lastUniverseAudit25)return;
+ const blob=new Blob([JSON.stringify(lastUniverseAudit25,null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="commodity-radar-universe-audit-25-"+new Date().toISOString().slice(0,10)+".json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+});
 function validateReplayOhlcBar(bar){
  if(!bar||typeof bar!=="object")return {valid:false,reason:"BAR_NOT_OBJECT"};
  const date=String(bar.date||"");
