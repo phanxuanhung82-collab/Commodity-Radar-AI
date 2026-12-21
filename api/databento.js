@@ -4,6 +4,8 @@ module.exports=async(req,res)=>{
  if(req.method!=="GET")return reply(res,405,{ok:false,error:"Method not allowed"});
  const key=process.env.DATABENTO_API_KEY;
  if(!key)return reply(res,200,{ok:true,status:"AUTH_REQUIRED",provider:"Databento · ICE Futures US",authenticated:false,notice:"Cần DATABENTO_API_KEY trong Vercel Preview. Không tạo dữ liệu giả."});
+ const action=String(req.query?.action||"");
+ if(action==="status")return reply(res,200,{ok:true,status:"CONFIGURED_UNVERIFIED",provider:"Databento",authenticated:false,notice:"Có DATABENTO_API_KEY trong môi trường này; chưa xác thực quyền dataset hoặc phát sinh truy vấn tính phí."});
  const dataset=String(req.query?.dataset||"IFUS.IMPACT");
  if(!["IFUS.IMPACT"].includes(dataset))return reply(res,400,{ok:false,error:"Dataset chưa được cho phép"});
  const symbol=String(req.query?.symbol||"").trim();
