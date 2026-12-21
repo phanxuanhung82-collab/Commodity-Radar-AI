@@ -281,9 +281,28 @@ function aggregateHistory(history,tf){
 function drawTradingViewChart(rows,sourceNote,tf){
  const host=$("chart");if(!window.LightweightCharts){$("chartnote").textContent="Thư viện biểu đồ chưa tải được. Kiểm tra kết nối mạng rồi tải lại.";return;}
  if(tvChart){try{tvChart.remove();}catch(e){}tvChart=null;}
- const L=window.LightweightCharts,dates=rows.map(r=>{const raw=r.date??r.time??r.timestamp;const d=typeof raw==="number"?new Date(raw>1e12?raw:raw*1000):new Date(raw);return Math.floor(d.getTime()/1000);});
- const valid=rows.map((r,i)=>({time:dates[i],open:Number(r.open),high:Number(r.high),low:Number(r.low),close:Number(r.close),volume:Number(r.volume)||0})).filter(r=>Number.isFinite(r.time)&&[r.open,r.high,r.low,r.close].every(Number.isFinite)).sort((a,b)=>a.time-b.time).filter((r,i,a)=>!i||r.time>a[i-1].time);
- if(valid.length<2){$("chartnote").textContent="Không đủ nến hợp lệ để dựng biểu đồ.";return;}
+ const L=window.LightweightCharts;
+ const parseCandleTime=(r)=>{
+  const raw=r.date??r.time??r.timestamp;
+  if(raw==null)return NaN;
+  if(typeof raw==="number"||(typeof raw==="string"&&/^\\d{9,13}$/.test(raw.trim()))){
+   const n=Number(raw);return Math.floor(n>1e12?n/1000:n);
+  }
+  const d=new Date(raw);return Number.isFinite(d.getTime())?Math.floor(d.getTime()/1000):NaN;
+ };
+ const parsed=rows.map(r=>({time:parseCandleTime(r),open:Number(r.open),high:Number(r.high),low:Number(r.low),close:Number(r.close),volume:Number(r.volume)||0}))
+  .filter(r=>Number.isFinite(r.time)&&[r.open,r.high,r.low,r.close].every(Number.isFinite)&&r.open>0&&r.close>0&&r.high>=Math.max(r.open,r.close,r.low)&&r.low<=Math.min(r.open,r.close));
+ parsed.sort((a,b)=>a.time-b.time);
+ // Gộp các bản ghi cùng timestamp thay vì loại bỏ toàn bộ nến trùng thời gian.
+ const valid=[];
+ for(const r of parsed){const last=valid[valid.length-1];if(last&&last.time===r.time){last.high=Math.max(last.high,r.high);last.low=Math.min(last.low,r.low);last.close=r.close;last.volume+=r.volume;}else valid.push({...r});}
+ if(valid.length<2){
+  if(tvChart){try{tvChart.remove();}catch(e){}tvChart=null;}
+  host.innerHTML='<div style="min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;color:#68727c"><b style="color:#303943">Chưa đủ dữ liệu để vẽ nến</b><span>Nhận '+rows.length+' bản ghi · '+parsed.length+' OHLC hợp lệ · '+valid.length+' mốc thời gian khác nhau.</span><span>Hãy đổi mã hoặc khung thời gian; ứng dụng không tự tạo nến giả.</span><button id="chartEmptyBack" type="button" style="border:1px solid #d5dbe1;border-radius:9px;background:#fff;padding:10px 16px;font:inherit;color:#26313a">‹ Quay lại danh sách</button></div>';
+  $("chartEmptyBack").addEventListener("click",()=>$("homechart").click());
+  $("chartnote").textContent="Nguồn: "+(sourceNote||"futures liên tục")+" · Không đủ 2 nến hợp lệ. Kiểm tra số bản ghi ở thông báo trên.";
+  return;
+ }
  const chart=L.createChart(host,{width:host.clientWidth||600,height:host.clientHeight||480,layout:{background:{type:"solid",color:"#ffffff"},textColor:"#667085",fontFamily:"system-ui",panes:{separatorColor:"#e5e7eb",separatorHoverColor:"#94a3b8",enableResize:true}},grid:{vertLines:{color:"#f0f2f5"},horzLines:{color:"#f0f2f5"}},rightPriceScale:{borderColor:"#e5e7eb"},timeScale:{borderColor:"#e5e7eb",timeVisible:!["1D","1W","1M"].includes(tf),secondsVisible:false},crosshair:{mode:L.CrosshairMode?.Normal??0},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:true},kineticScroll:{mouse:true,touch:true}});
  tvChart=chart;const candle=chart.addSeries(L.CandlestickSeries,{upColor:"#159765",downColor:"#d94b4b",borderUpColor:"#159765",borderDownColor:"#d94b4b",wickUpColor:"#159765",wickDownColor:"#d94b4b",priceLineVisible:true},0);candle.setData(valid.map(({time,open,high,low,close})=>({time,open,high,low,close})));
  const closes=valid.map(r=>r.close),highs=valid.map(r=>r.high),lows=valid.map(r=>r.low),vols=valid.map(r=>r.volume),times=valid.map(r=>r.time);
