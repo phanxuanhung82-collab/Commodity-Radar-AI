@@ -106,6 +106,15 @@ function renderDataHealth(){
  'Có lịch sử: <b>'+withHistory.length+'/'+items.length+'</b> · Đủ ≥200 phiên: <b>'+robust.length+'</b> · Thiếu giá mới nhất: <b>'+missing+'</b> · Cũ hơn 7 ngày: <b>'+stale+'</b><br>'+
  'Ngày mới nhất: <b>'+latest+'</b>'+(age!==null?' · Tuổi dữ liệu: <b>'+age+' ngày</b>':'')+'<br>'+
  'Kiểm định OHLCV: lỗi OHLC <b>'+(q.invalidOHLC??"—")+'</b> · ngày trùng <b>'+(q.duplicateDates??"—")+'</b> · volume 0 <b>'+(q.zeroVolume??"—")+'</b> · biến động >20% <b>'+(q.largeDailyMove??"—")+'</b>';
+ const detailRows=items.map(x=>{
+  const a=assets[x.symbol]||{name:x.name||x.symbol};
+  const date=x.latest?.date||"—",bars=Number(x.rows)||0,hasPrice=Number.isFinite(Number(x.latest?.close))&&date!=="—";
+  const days=hasPrice?Math.max(0,Math.floor((today-new Date(date+"T00:00:00Z"))/86400000)):null;
+  let status= !hasPrice?(bars?"Chỉ có lịch sử":"Thiếu dữ liệu"):days>7?"Dữ liệu cũ":bars<200?"Lịch sử mỏng":"Có giá & lịch sử";
+  const color=!hasPrice||days>7?"#a66a10":bars<200?"#64748b":"#16804b";
+  return '<tr><td style="padding:6px 4px;border-bottom:1px solid #edf0f2">'+a.name+' <small>('+x.symbol+')</small></td><td style="padding:6px 4px;border-bottom:1px solid #edf0f2;text-align:right">'+date+'</td><td style="padding:6px 4px;border-bottom:1px solid #edf0f2;text-align:right">'+bars+'</td><td style="padding:6px 4px;border-bottom:1px solid #edf0f2;text-align:right;color:'+color+'">'+status+'</td></tr>';
+ }).join("");
+ $("datahealth").innerHTML+='<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">Chi tiết chất lượng từng mặt hàng ('+items.length+')</summary><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:11px;margin-top:7px"><thead><tr><th style="text-align:left">Mặt hàng</th><th style="text-align:right">Ngày giá</th><th style="text-align:right">Số nến</th><th style="text-align:right">Trạng thái</th></tr></thead><tbody>'+detailRows+'</tbody></table></div><small>“Số nến” là số phiên lịch sử do nguồn hiện tại trả về; không khẳng định có báo giá realtime hoặc hợp đồng tháng.</small></details>';
 }
 function render(){
  renderDataHealth();
