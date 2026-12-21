@@ -44,6 +44,18 @@
  </div>
  <div id="iceDetail" style="margin-top:8px;font-size:12px;color:#68717a">Chưa truy vấn Databento. Cần raw symbol chính xác của hợp đồng ICE; không dùng mã Yahoo continuous làm raw symbol.</div>
 </section>
+<section id="csvImportPanel" class="healthbox" style="margin:10px 16px;padding:12px 14px">
+ <b>NHẬP CSV LỊCH SỬ · HE / LBS / LBR</b>
+ <p style="margin:7px 0;color:#68717a">Nhập file CSV lịch sử đã mua/tải hợp pháp từ nhà cung cấp. Hỗ trợ cột ngày, Open, High, Low, Close và Volume; tên cột có thể viết hoa/thường. File chỉ xử lý trong phiên trình duyệt, không tải lên máy chủ và không tự bổ sung giá.</p>
+ <div style="display:flex;gap:8px;flex-wrap:wrap">
+  <select id="csvCommodity" aria-label="Mặt hàng CSV" style="flex:1;min-width:120px;border:1px solid #d5dbe1;border-radius:8px;padding:9px;background:#fff"><option value="HE=F">Heo nạc · HE</option><option value="LBS=F">Gỗ xẻ · LBS continuous</option><option value="LBR">Gỗ xẻ · LBR contract/product</option><option value="KC=F">Cà phê · KC</option><option value="SB=F">Đường · SB</option><option value="CC=F">Ca cao · CC</option><option value="CT=F">Bông · CT</option><option value="OJ=F">Nước cam · OJ</option></select>
+  <select id="csvSeriesType" aria-label="Loại chuỗi" style="border:1px solid #d5dbe1;border-radius:8px;padding:9px;background:#fff"><option value="continuous">Futures liên tục</option><option value="contract">Hợp đồng tháng riêng</option></select>
+  <input id="csvContractName" placeholder="Mã tháng (nếu có)" aria-label="Mã hợp đồng tháng" style="flex:1;min-width:130px;border:1px solid #d5dbe1;border-radius:8px;padding:9px;font:inherit">
+  <input id="csvHistoryFile" type="file" accept=".csv,text/csv" aria-label="Chọn file CSV" style="max-width:100%">
+  <button id="csvHistoryLoad" type="button" style="border:1px solid #d5dbe1;border-radius:8px;background:#fff;padding:9px 12px;font:inherit">Đọc CSV & vẽ biểu đồ</button>
+ </div>
+ <div id="csvHistoryDetail" style="margin-top:8px;font-size:12px;color:#68717a">Chưa chọn file. Nên dùng dữ liệu ngày có tối thiểu 2 dòng OHLC hợp lệ.</div>
+</section>
 <section class="highlight"><h2>✦ ĐIỂM NHẤN</h2><p id="movers">Đang tổng hợp biến động hàng hóa…</p><p id="highlow">—</p></section>
 <div id="list"></div>
 <div id="datahealth" class="healthbox">Kiểm tra sức khỏe dữ liệu đang chờ API…</div>
@@ -493,5 +505,45 @@ async function loadIceHistory(){
  finally{button.disabled=false;}
 }
 $("iceLoad").addEventListener("click",loadIceHistory);
+function parseLocalCsv(text){
+ const rows=[];let row=[],value="",quoted=false;
+ for(let i=0;i<text.length;i++){const c=text[i],n=text[i+1];if(c==='"'&&quoted&&n==='"'){value+='"';i++;}else if(c==='"')quoted=!quoted;else if(c===","&&!quoted){row.push(value);value="";}else if((c==="\\n"||c==="\\r")&&!quoted){if(c==="\\r"&&n==="\\n")i++;row.push(value);if(row.some(x=>x.trim()))rows.push(row);row=[];value="";}else value+=c;}
+ row.push(value);if(row.some(x=>x.trim()))rows.push(row);return rows;
+}
+function normalizeLocalCsv(text){
+ const rows=parseLocalCsv(text);if(rows.length<3)throw new Error("CSV cần dòng tiêu đề và ít nhất 2 dòng dữ liệu.");
+ const norm=x=>String(x||"").trim().toLowerCase().replace(/[ _-]+/g,"");
+ const headers=rows[0].map(norm);
+ const aliases={date:["date","datetime","timestamp","tradedate","sessiondate"],open:["open","priceopen"],high:["high","pricehigh"],low:["low","pricelow"],close:["close","settle","settlement","priceclose","last"],volume:["volume","totalvolume","vol"]};
+ const idx={};for(const k of Object.keys(aliases))idx[k]=headers.findIndex(x=>aliases[k].includes(x));
+ for(const k of ["date","open","high","low","close"])if(idx[k]<0)throw new Error("Thiếu cột bắt buộc: "+k+". Cần Date, Open, High, Low, Close.");
+ const parseDate=v=>{const s=String(v||"").trim();if(/^\\d{4}-\\d{2}-\\d{2}/.test(s))return s.slice(0,10);if(/^\\d{1,2}\\/\\d{1,2}\\/\\d{4}$/.test(s)){const [m,d,y]=s.split("/");return y+"-"+m.padStart(2,"0")+"-"+d.padStart(2,"0");}const d=new Date(s);return Number.isFinite(d.getTime())?d.toISOString().slice(0,10):"";};
+ const out=[],seen=new Set();let invalid=0,zeroVolume=0,duplicates=0;
+ for(const r of rows.slice(1)){const date=parseDate(r[idx.date]);const vals={open:Number(String(r[idx.open]??"").replace(/,/g,"")),high:Number(String(r[idx.high]??"").replace(/,/g,"")),low:Number(String(r[idx.low]??"").replace(/,/g,"")),close:Number(String(r[idx.close]??"").replace(/,/g,"")),volume:idx.volume<0?0:Number(String(r[idx.volume]??"0").replace(/,/g,""))};
+  if(!date||![vals.open,vals.high,vals.low,vals.close,vals.volume].every(Number.isFinite)||vals.open<=0||vals.close<=0||vals.volume<0||vals.high<Math.max(vals.open,vals.close,vals.low)||vals.low>Math.min(vals.open,vals.close)){invalid++;continue;}
+  if(seen.has(date)){duplicates++;continue;}seen.add(date);if(vals.volume===0)zeroVolume++;out.push({date,...vals});
+ }
+ out.sort((a,b)=>a.date.localeCompare(b.date));return {candles:out,invalid,duplicates,zeroVolume,sourceRows:rows.length-1};
+}
+async function loadLocalCsvHistory(){
+ const file=$("csvHistoryFile").files?.[0];if(!file){$("csvHistoryDetail").textContent="Chọn file CSV trước.";return;}
+ const button=$("csvHistoryLoad");button.disabled=true;
+ try{
+  if(file.size>15*1024*1024)throw new Error("File lớn hơn 15 MB; hãy xuất CSV nhỏ hơn.");
+  const parsed=normalizeLocalCsv(await file.text()),candles=parsed.candles;
+  if(candles.length<2)throw new Error("Chỉ có "+candles.length+" nến hợp lệ; cần ít nhất 2.");
+  const symbol=$("csvCommodity").value,kind=$("csvSeriesType").value,contract=$("csvContractName").value.trim();
+  if(kind==="contract"&&!contract)throw new Error("Nhập mã hợp đồng tháng để tránh nhầm với chuỗi liên tục.");
+  const label=kind==="contract"?(symbol+" · "+contract):(symbol+" · continuous");
+  $("charttitle").textContent="CSV nhập thủ công · "+label;
+  $("chartbox").classList.add("show");
+  $("chartnote").textContent="CSV cục bộ: "+file.name+" · "+kind==="contract"?"Hợp đồng tháng riêng":"Futures liên tục";
+  $("chartnote").textContent="Nguồn CSV do người dùng cung cấp · "+(kind==="contract"?"Hợp đồng tháng riêng "+contract:"chuỗi futures liên tục")+" · không ghép hai loại chuỗi. Dữ liệu chỉ tồn tại trong phiên trình duyệt, không tự cập nhật.";
+  $("csvHistoryDetail").textContent="Đọc thành công "+candles.length+" nến · "+candles[0].date+" → "+candles.at(-1).date+" · dòng nguồn "+parsed.sourceRows+" · OHLC lỗi "+parsed.invalid+" · ngày trùng "+parsed.duplicates+" · volume 0 "+parsed.zeroVolume+".";
+  drawTradingViewChart(candles," · CSV "+label,"1D");$("chartbox").scrollIntoView({behavior:"smooth",block:"start"});
+ }catch(e){$("csvHistoryDetail").textContent="Không đọc được CSV: "+String(e.message||e);}
+ finally{button.disabled=false;}
+}
+$("csvHistoryLoad").addEventListener("click",loadLocalCsvHistory);
 load();loadFireAntStatus();
 </script></body></html>
