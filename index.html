@@ -420,29 +420,53 @@ function bindDataHealthControls(){
  });
 }
 function render(){
- renderDataHealth();
  const rows=filteredRows();
- const groups=[["agri","NÔNG SẢN"],["metals","KIM LOẠI"],["energy","NĂNG LƯỢNG"],["softs","NGUYÊN LIỆU MỀM"],["livestock","CHĂN NUÔI"],["other","KHÁC"]];
- let out="";
- for(const [id,label] of groups){
-  const part=rows.filter(x=>(assets[x.symbol]?.cat||"other")===id);if(!part.length)continue;
-  out+='<div class="sectionhead">'+label+' · '+part.length+' mặt hàng</div>';
-  out+=part.map(x=>{
-   const a=assets[x.symbol]||{name:x.name,exchange:"—",unit:"đơn vị nguồn"};
-   const last=x.latest?.close,chg=x.changePct;
-   const cv=converted(x.symbol,last);
-   const change=Number.isFinite(chg)?(chg>=0?"+":"")+fmt(chg,2)+"%":"—";
-   const date=x.latest?.date||"Chưa có dữ liệu";
-   return '<button class="item" data-symbol="'+x.symbol+'"><div><div class="iname">'+a.name+' <span class="sub" style="display:inline-block;margin-left:5px">'+x.symbol+'</span></div><div class="sub">● '+a.exchange+' · '+a.unit+' · '+date+'</div></div><div class="price">'+(Number.isFinite(last)?'<div class="last '+(chg<0?'red':'')+'">'+fmt(last)+'</div>':'<div class="last nodata">—</div>')+(Number.isFinite(x.latest?.open)?'<small class="openprice">Mở phiên: '+fmt(x.latest.open)+'</small>':'')+'<span class="change '+(chg<0?'neg':'')+'">'+(Number.isFinite(last)?change:'CHƯA CÓ GIÁ NGUỒN')+'</span></div><div class="local">'+(cv?'<small>Quy đổi tham chiếu</small>':'')+(cv?fmt(cv.value,0):'—')+'<small>'+(cv?cv.unit:(!Number.isFinite(last)?'Chưa có giá nguồn · chưa thể quy đổi':'Không có hệ số quy đổi phù hợp'))+'</small><span class="chartlink">▥ Biểu đồ</span></div></button>';
-  }).join("");
+ const all=Array.isArray(market?.instruments)?market.instruments:[];
+ const eligible=all.filter(x=>{
+  const gate=x?.dataQualityGate;
+  return gate?.eligible===true&&Number.isFinite(Number(x?.latest?.close))&&Number.isFinite(Number(x?.changePct));
+ });
+ const up=[...eligible].sort((a,b)=>Number(b.changePct)-Number(a.changePct))[0];
+ const down=[...eligible].sort((a,b)=>Number(a.changePct)-Number(b.changePct))[0];
+ const movers=$("movers"),highlow=$("highlow");
+ if(movers){
+  if(up&&down){
+   const upName=assets[up.symbol]?.name||up.name||up.symbol;
+   const downName=assets[down.symbol]?.name||down.name||down.symbol;
+   movers.innerHTML='<span class="red">'+downName+' '+fmt(down.changePct,2)+'%</span> giảm mạnh nhất; <span class="green">'+upName+' '+(Number(up.changePct)>=0?'+':'')+fmt(up.changePct,2)+'%</span> tăng mạnh nhất.';
+  }else{
+   movers.textContent="Chưa đủ dữ liệu hợp lệ qua Data Gate để xác định mã tăng/giảm mạnh nhất.";
+  }
  }
- $("list").innerHTML=out||'<div class="status">Không tìm thấy mặt hàng phù hợp.</div>';
- const withPrice=rows.filter(x=>Number.isFinite(x.latest?.close)).length;const noPrice=rows.length-withPrice;const withHistory=rows.filter(x=>Number(x.rows)>0).length;const checkedAt=new Date().toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"});$("status").textContent=rows.length+" mặt hàng · "+withPrice+" có giá nguồn · "+withHistory+" có lịch sử · "+noPrice+" thiếu giá nguồn. Số có lịch sử không đồng nghĩa có giá mới nhất. Tự kiểm tra mỗi 15 phút · tải lúc "+checkedAt+".";
- const available=rows.filter(x=>Number.isFinite(x.changePct));
- const up=[...available].sort((a,b)=>b.changePct-a.changePct)[0],down=[...available].sort((a,b)=>a.changePct-b.changePct)[0];
- $("movers").innerHTML=up?'<span class="red">'+(assets[down.symbol]?.name||down.name)+' '+fmt(down.changePct,2)+'%</span> giảm mạnh nhất; <span class="green">'+(assets[up.symbol]?.name||up.name)+' +'+fmt(up.changePct,2)+'%</span> tăng mạnh nhất':'Chưa đủ dữ liệu biến động để xác định điểm nhấn.';
- $("highlow").textContent=market?.instruments?.filter(x=>x.latest).length+" mặt hàng futures liên tục có dữ liệu phiên gần nhất; đây không phải số hợp đồng tháng FireAnt.";
- $("updated").textContent=market?.updatedAt?new Date(market.updatedAt).toLocaleDateString("vi-VN"):"—";
+ if(highlow)highlow.textContent=eligible.length+" mã vượt Data Gate và có giá/biến động hợp lệ; tổng danh mục API: "+all.length+" mã.";
+ try{renderDataHealth();}catch(e){
+  const health=$("datahealth");
+  if(health)health.textContent="Không thể dựng báo cáo sức khỏe dữ liệu: "+String(e?.message||e);
+  console.error("Commodity Radar data health render failed:",e);
+ }
+ try{
+  const groups=[["agri","NÔNG SẢN"],["metals","KIM LOẠI"],["energy","NĂNG LƯỢNG"],["softs","NGUYÊN LIỆU MỀM"],["livestock","CHĂN NUÔI"],["other","KHÁC"]];
+  let out="";
+  for(const [id,label] of groups){
+   const part=rows.filter(x=>(assets[x.symbol]?.cat||"other")===id);if(!part.length)continue;
+   out+='<div class="sectionhead">'+label+' · '+part.length+' mặt hàng</div>';
+   out+=part.map(x=>{
+    const a=assets[x.symbol]||{name:x.name,exchange:"—",unit:"đơn vị nguồn"};
+    const last=x.latest?.close,chg=x.changePct,cv=converted(x.symbol,last);
+    const change=Number.isFinite(chg)?(chg>=0?"+":"")+fmt(chg,2)+"%":"—";
+    const date=x.latest?.date||"Chưa có dữ liệu";
+    return '<button class="item" data-symbol="'+x.symbol+'"><div><div class="iname">'+a.name+' <span class="sub" style="display:inline-block;margin-left:5px">'+x.symbol+'</span></div><div class="sub">● '+a.exchange+' · '+a.unit+' · '+date+'</div></div><div class="price">'+(Number.isFinite(last)?'<div class="last '+(chg<0?'red':'')+'">'+fmt(last)+'</div>':'<div class="last nodata">—</div>')+(Number.isFinite(x.latest?.open)?'<small class="openprice">Mở phiên: '+fmt(x.latest.open)+'</small>':'')+'<span class="change '+(chg<0?'neg':'')+'">'+(Number.isFinite(last)?change:'CHƯA CÓ GIÁ NGUỒN')+'</span></div><div class="local">'+(cv?'<small>Quy đổi tham chiếu</small>':'')+(cv?fmt(cv.value,0):'—')+'<small>'+(cv?cv.unit:(!Number.isFinite(last)?'Chưa có giá nguồn · chưa thể quy đổi':'Không có hệ số quy đổi phù hợp'))+'</small><span class="chartlink">▥ Biểu đồ</span></div></button>';
+   }).join("");
+  }
+  $("list").innerHTML=out||'<div class="status">Không tìm thấy mặt hàng phù hợp.</div>';
+  const withPrice=rows.filter(x=>Number.isFinite(x.latest?.close)).length,noPrice=rows.length-withPrice,withHistory=rows.filter(x=>Number(x.rows)>0).length;
+  const checkedAt=new Date().toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"});
+  $("status").textContent=rows.length+" mặt hàng · "+withPrice+" có giá nguồn · "+withHistory+" có lịch sử · "+noPrice+" thiếu giá nguồn. Tự kiểm tra mỗi 15 phút · tải lúc "+checkedAt+".";
+  $("updated").textContent=market?.updatedAt?new Date(market.updatedAt).toLocaleDateString("vi-VN"):"—";
+ }catch(e){
+  const status=$("status");if(status)status.textContent="Đã tải Radar nhưng lỗi dựng danh sách: "+String(e?.message||e);
+  console.error("Commodity Radar list render failed:",e);
+ }
 }
 let fireAntCatalog=[];
 function fireAntText(value){return value===null||value===undefined||value===""?"—":String(value);}
