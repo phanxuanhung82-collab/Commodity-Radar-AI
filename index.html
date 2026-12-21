@@ -140,39 +140,36 @@ function filteredRows(){
  }).sort((a,b)=>String((assets[a.symbol]||{}).name||a.name).localeCompare(String((assets[b.symbol]||{}).name||b.name),"vi"));
 }
 function renderDataHealth(){
- const items=market?.instruments||[];
- const withLatest=items.filter(x=>Number.isFinite(Number(x.latest?.close))&&x.latest?.date);
- const withHistory=items.filter(x=>Number(x.rows)>0);
- const robust=items.filter(x=>Number(x.rows)>=200&&x.latest?.date);
- const missing=items.length-withLatest.length;
- const dates=withLatest.map(x=>x.latest.date).sort();
- const latest=dates.at(-1)||"—";
+ const items=market?.instruments||[],sm=market?.sourceManager||{};
  const today=new Date();today.setUTCHours(0,0,0,0);
- const latestDate=latest==="—"?null:new Date(latest+"T00:00:00Z");
- const age=latestDate?Math.max(0,Math.floor((today-latestDate)/86400000)):null;
- const stale=withLatest.filter(x=>(today-new Date(x.latest.date+"T00:00:00Z"))/86400000>7).length;
+ const rows=items.map(x=>{
+  const date=x.latest?.date||"",has=!!date&&Number.isFinite(Number(x.latest?.close));
+  const age=has?Math.max(0,Math.floor((today-new Date(date+"T00:00:00Z"))/86400000)):null;
+  const bars=Number(x.rows)||0,provider=String(x.provider||sm.primary||"Chưa rõ");
+  const fallback=/yahoo/i.test(provider)||x.sourceDecision==="BACKUP_SELECTED";
+  const status=!has?"THIẾU GIÁ":age>7?"DỮ LIỆU CŨ":bars<200?"LỊCH SỬ NGẮN":"ĐẠT";
+  return {...x,age,bars,provider,fallback,status};
+ });
+ const priced=rows.filter(x=>x.latest?.date&&Number.isFinite(Number(x.latest.close))).length;
+ const stale=rows.filter(x=>x.age!==null&&x.age>7).length;
+ const missing=rows.length-priced,short=rows.filter(x=>x.bars>0&&x.bars<200).length;
+ const backup=rows.filter(x=>x.fallback).length;
+ const primary=rows.length-backup;
  const q=market?.qualitySummary||{};
- const state=!withLatest.length?"healthbad":missing||stale?"healthwarn":"healthgood";
- $("datahealth").innerHTML='<b>SỨC KHỎE DỮ LIỆU</b> · <span class="'+state+'">'+withLatest.length+'/'+items.length+' mặt hàng có giá nguồn</span><br>'+
- 'Có lịch sử: <b>'+withHistory.length+'/'+items.length+'</b> · Đủ ≥200 phiên: <b>'+robust.length+'</b> · Thiếu giá mới nhất: <b>'+missing+'</b> · Cũ hơn 7 ngày: <b>'+stale+'</b><br>'+
- 'Ngày mới nhất: <b>'+latest+'</b>'+(age!==null?' · Tuổi dữ liệu: <b>'+age+' ngày</b>':'')+'<br>'+
- 'Kiểm định OHLCV: lỗi OHLC <b>'+(q.invalidOHLC??"—")+'</b> · ngày trùng <b>'+(q.duplicateDates??"—")+'</b> · volume 0 <b>'+(q.zeroVolume??"—")+'</b> · biến động >20% <b>'+(q.largeDailyMove??"—")+'</b>';
- const decisions=new Map((market?.sourceManager?.decisions||[]).map(d=>[d.symbol,d]));
- const detailRows=items.map(x=>{
+ const card=(n,label,cls)=>'<div style="flex:1 1 105px;min-width:0;padding:10px;border:1px solid #e6e9ed;border-radius:10px"><b style="font-size:22px">'+n+'</b><div style="font-size:11px;color:#68717a">'+label+'</div></div>';
+ const safe=s=>String(s??"—").replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
+ const detail=rows.map(x=>{
   const a=assets[x.symbol]||{name:x.name||x.symbol};
-  const date=x.latest?.date||"—",bars=Number(x.rows)||0,hasPrice=Number.isFinite(Number(x.latest?.close))&&date!=="—";
-  const days=hasPrice?Math.max(0,Math.floor((today-new Date(date+"T00:00:00Z"))/86400000)):null;
-  const sourceRows=Number(x.quality?.sourceRows)||0,invalid=Number(x.quality?.invalidOHLC)||0,decision=decisions.get(x.symbol);
-  const provider=String(x.provider||decision?.selected||"Chưa rõ");
-  let status=sourceRows===0&&!bars?"Không có dữ liệu CSV":!bars&&invalid>0?"Bản ghi OHLC lỗi":!hasPrice?"Chưa có giá hợp lệ":days>7?"Giá đã cũ":bars<200?"Lịch sử dưới 200 nến":"Đạt dữ liệu";
-  const color=status==="Đạt dữ liệu"?"#16804b":status==="Lịch sử dưới 200 nến"?"#64748b":"#a66a10";
-  const safe=v=>String(v??"—").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-  return '<tr><td>'+safe(a.name)+' <small>('+safe(x.symbol)+'</small></td><td>'+safe(provider)+'</td><td style="text-align:right">'+sourceRows+'</td><td style="text-align:right">'+invalid+'</td><td style="text-align:right">'+safe(date)+'</td><td style="text-align:right">'+bars+'</td><td style="text-align:right;color:'+color+'">'+status+'</td></tr>';
- }).join(""); const sm=market?.sourceManager;
- if(sm){
-  $("datahealth").innerHTML+='<div style="margin-top:9px;padding:9px;border:1px solid #e5e9ed;border-radius:9px"><b>DATA SOURCE MANAGER</b><br>Nguồn chính: <b>'+String(sm.primary||"—")+'</b> · Nguồn phụ: <b>'+String(sm.fallback||"—")+'</b><br>Đã kiểm tra dự phòng: <b>'+Number(sm.fallbackQueried||0)+'</b> · Chọn nguồn phụ: <b>'+Number(sm.backupSelected||0)+'</b> · Giữ nguồn chính: <b>'+Number(sm.primaryRetained||0)+'</b><br><small>Ngày cập nhật và số nến từng mã xem trong bảng. Dữ liệu fallback không tự chấm điểm tín hiệu.</small><details><summary>Chi tiết lý do chọn nguồn</summary><div>'+(sm.decisions||[]).map(d=>'<p><b>'+String(d.symbol||"")+'</b> · '+String(d.selected||"")+'<br><small>'+String(d.reason||"")+'</small></p>').join("")+'</div></details></div>';
- }
- $("datahealth").innerHTML+='<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">Chi tiết chất lượng từng mặt hàng ('+items.length+')</summary><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:11px;margin-top:7px"><thead><tr><th style="text-align:left">Mặt hàng</th><th style="text-align:left">Nguồn</th><th style="text-align:right">Dòng CSV</th><th style="text-align:right">OHLC lỗi</th><th style="text-align:right">Ngày giá</th><th style="text-align:right">Số nến</th><th style="text-align:right">Chẩn đoán</th></tr></thead><tbody>'+detailRows+'</tbody></table></div><small>“Dòng nguồn” là số bản ghi CSV đọc được theo mã; OHLC lỗi bị loại khỏi lịch sử. Không tự nội suy giá hoặc khẳng định có báo giá realtime/hợp đồng tháng.</small></details>';
+  const tone=x.status==="ĐẠT"?"#16804b":x.status==="DỮ LIỆU CŨ"||x.status==="THIẾU GIÁ"?"#b45309":"#64748b";
+  return '<tr><td style="padding:7px 5px;border-bottom:1px solid #edf0f2">'+safe(a.name)+'<br><small>'+safe(x.symbol)+'</small></td><td style="padding:7px 5px;border-bottom:1px solid #edf0f2">'+safe(x.provider)+'</td><td style="padding:7px 5px;border-bottom:1px solid #edf0f2;text-align:right">'+safe(x.latest?.date||"—")+'</td><td style="padding:7px 5px;border-bottom:1px solid #edf0f2;text-align:right">'+(x.age===null?"—":x.age+" ngày")+'</td><td style="padding:7px 5px;border-bottom:1px solid #edf0f2;text-align:right">'+x.bars+'</td><td style="padding:7px 5px;border-bottom:1px solid #edf0f2;color:'+tone+';font-weight:600">'+x.status+'</td></tr>';
+ }).join("");
+ const decisions=(sm.decisions||[]).map(d=>'<div style="padding:5px 0;border-bottom:1px solid #edf0f2"><b>'+safe(d.symbol)+'</b> · '+safe(d.selected)+'<br><small>'+safe(d.reason)+'</small></div>').join("");
+ const state=!priced?"healthbad":missing||stale?"healthwarn":"healthgood";
+ $("datahealth").innerHTML='<b>DATA SOURCE MANAGER · SỨC KHỎE 25 MÃ</b><div style="margin-top:8px"><span class="'+state+'">'+priced+'/'+rows.length+' mã có giá mới nhất</span></div><div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:9px">'+
+ card(priced,"Có giá mới nhất")+card(missing,"Thiếu giá")+card(stale,"Cũ hơn 7 ngày")+card(short,"Lịch sử dưới 200 nến")+card(backup,"Đang dùng Yahoo")+card(primary,"Đang dùng nguồn chính")+
+ '</div><div style="font-size:11px;color:#68717a;margin-top:8px">Nguồn chính: '+safe(sm.primary||"Aethereal Data CSV")+' · Nguồn phụ: '+safe(sm.fallback||"Yahoo Finance")+' · Kiểm tra dự phòng: '+Number(sm.fallbackQueried||0)+' mã · Chọn dự phòng: '+Number(sm.backupSelected||backup)+' mã<br>OHLC lỗi: '+Number(q.invalidOHLC||0)+' · Ngày trùng: '+Number(q.duplicateDates||0)+' · Volume 0: '+Number(q.zeroVolume||0)+' · Biến động >20%: '+Number(q.largeDailyMove||0)+'</div>'+
+ '<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600">Bảng quản trị từng mã · '+rows.length+'</summary><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:11px;margin-top:7px"><thead><tr><th style="text-align:left">Mặt hàng</th><th style="text-align:left">Nguồn</th><th style="text-align:right">Ngày giá</th><th style="text-align:right">Độ trễ</th><th style="text-align:right">Nến</th><th style="text-align:left">Trạng thái</th></tr></thead><tbody>'+detail+'</tbody></table></div></details>'+
+ '<details style="margin-top:7px"><summary style="cursor:pointer;font-weight:600">Nhật ký quyết định chọn nguồn ('+(sm.decisions||[]).length+')</summary><div style="max-height:230px;overflow:auto;margin-top:6px;font-size:11px">'+decisions+'</div><small>Fallback chỉ được chọn khi đủ tối thiểu 2 nến, không ít nến hơn nguồn chính và ngày mới nhất không cũ hơn. Dữ liệu fallback không được chấm điểm tín hiệu.</small></details>';
 }
 function render(){
  renderDataHealth();
