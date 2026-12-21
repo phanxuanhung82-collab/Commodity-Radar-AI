@@ -1,5 +1,5 @@
 const BASE="https://api.fireant.vn";
-const CATEGORIES=new Set(["Metals","Energies","Grains","Softs"]);
+const CATEGORIES=new Set(["Metals","Enegies","Grains","Softs"]);
 function json(res,status,body){res.setHeader("Cache-Control","no-store");res.status(status).json(body);}
 module.exports=async(req,res)=>{
  if(req.method!=="GET")return json(res,405,{ok:false,error:"Method not allowed"});
@@ -9,7 +9,7 @@ module.exports=async(req,res)=>{
  const headers={Authorization:"Bearer "+token,Accept:"application/json"};
  try{
   if(action==="overview"){
-   const categories=["Metals","Energies","Grains","Softs"];
+   const categories=["Metals","Enegies","Grains","Softs"];
    const results=await Promise.all(categories.map(async category=>{
     const r=await fetch(BASE+"/symbols/commodities/"+category,{headers,signal:AbortSignal.timeout(12000)});
     if(!r.ok)throw new Error("FireAnt "+category+" HTTP "+r.status);
@@ -25,6 +25,14 @@ module.exports=async(req,res)=>{
    const data=await r.json();
    return json(res,200,{ok:true,provider:"FireAnt REST API",status:"CONNECTED",authenticated:true,category,updatedAt:new Date().toISOString(),count:Array.isArray(data)?data.length:0,contractCatalog:Array.isArray(data)?data:[],notice:"Danh mục hợp đồng cụ thể từ FireAnt. Đây là metadata hợp đồng, không phải báo giá realtime."});
   }
+  if(action==="detail"){
+   const symbol=String(req.query?.symbol||"").trim();
+   if(!/^[A-Za-z0-9._-]{2,32}$/.test(symbol))return json(res,400,{ok:false,error:"Invalid FireAnt CQG symbol"});
+   const r=await fetch(BASE+"/symbols/"+encodeURIComponent(symbol)+"/commodity-contract",{headers,signal:AbortSignal.timeout(12000)});
+   if(!r.ok)throw new Error("FireAnt contract detail HTTP "+r.status);
+   const contract=await r.json();
+   return json(res,200,{ok:true,provider:"FireAnt REST API",status:"CONNECTED",symbol,updatedAt:new Date().toISOString(),contract,notice:"Thông tin chuẩn hợp đồng, đơn vị, tick size và các mốc giao nhận; không phải giá realtime."});
+  }
   if(action==="history"){
    const symbol=String(req.query?.symbol||"").trim();
    if(!/^[A-Za-z0-9._-]{2,32}$/.test(symbol))return json(res,400,{ok:false,error:"Invalid FireAnt CQG symbol"});
@@ -36,7 +44,8 @@ module.exports=async(req,res)=>{
    if(!r.ok)throw new Error("FireAnt HTTP "+r.status);
    const data=await r.json();
    const quotes=Array.isArray(data)?data:[];
-   return json(res,200,{ok:true,provider:"FireAnt REST API",status:"CONNECTED",symbol,updatedAt:new Date().toISOString(),count:quotes.length,quotes,notice:"Dữ liệu lịch sử theo hợp đồng/mã được yêu cầu; chưa phải luồng realtime."});
+   const candles=quotes.map(q=>({time:Math.floor(new Date(q.date).getTime()/1000),date:q.date,open:Number(q.priceOpen),high:Number(q.priceHigh),low:Number(q.priceLow),close:Number(q.priceClose),volume:Number(q.totalVolume??q.dealVolume??0)})).filter(x=>Number.isFinite(x.time)&&[x.open,x.high,x.low,x.close].every(Number.isFinite)&&x.open>0&&x.high>=Math.max(x.open,x.close,x.low)&&x.low<=Math.min(x.open,x.close)&&x.close>0).sort((a,b)=>a.time-b.time);
+   return json(res,200,{ok:true,provider:"FireAnt REST API",status:"CONNECTED",symbol,updatedAt:new Date().toISOString(),count:quotes.length,candles,quotes,notice:"Lịch sử OHLC được chuẩn hóa từ historical-quotes; chỉ dùng đúng mã hợp đồng được chọn, không ghép nối giả tạo thành chuỗi liên tục."});
   }
   return json(res,400,{ok:false,error:"Unsupported action"});
  }catch(e){
