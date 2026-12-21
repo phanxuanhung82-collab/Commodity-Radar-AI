@@ -360,7 +360,7 @@ function drawTradingViewChart(rows,sourceNote,tf){
  const parseCandleTime=(r)=>{
   const raw=r.date??r.time??r.timestamp;
   if(raw==null)return NaN;
-  if(typeof raw==="number"||(typeof raw==="string"&&/^\\d{9,13}$/.test(raw.trim()))){
+  if(typeof raw==="number"||(typeof raw==="string"&&/^\d{9,13}$/.test(raw.trim()))){
    const n=Number(raw);return Math.floor(n>1e12?n/1000:n);
   }
   const d=new Date(raw);return Number.isFinite(d.getTime())?Math.floor(d.getTime()/1000):NaN;
@@ -507,7 +507,7 @@ async function loadIceHistory(){
 $("iceLoad").addEventListener("click",loadIceHistory);
 function parseLocalCsv(text){
  const rows=[];let row=[],value="",quoted=false;
- for(let i=0;i<text.length;i++){const c=text[i],n=text[i+1];if(c==='"'&&quoted&&n==='"'){value+='"';i++;}else if(c==='"')quoted=!quoted;else if(c===","&&!quoted){row.push(value);value="";}else if((c==="\\n"||c==="\\r")&&!quoted){if(c==="\\r"&&n==="\\n")i++;row.push(value);if(row.some(x=>x.trim()))rows.push(row);row=[];value="";}else value+=c;}
+ for(let i=0;i<text.length;i++){const c=text[i],n=text[i+1];if(c==='"'&&quoted&&n==='"'){value+='"';i++;}else if(c==='"')quoted=!quoted;else if(c===","&&!quoted){row.push(value);value="";}else if((c==="\n"||c==="\r")&&!quoted){if(c==="\r"&&n==="\n")i++;row.push(value);if(row.some(x=>x.trim()))rows.push(row);row=[];value="";}else value+=c;}
  row.push(value);if(row.some(x=>x.trim()))rows.push(row);return rows;
 }
 function normalizeLocalCsv(text){
@@ -517,7 +517,7 @@ function normalizeLocalCsv(text){
  const aliases={date:["date","datetime","timestamp","tradedate","sessiondate"],open:["open","priceopen"],high:["high","pricehigh"],low:["low","pricelow"],close:["close","settle","settlement","priceclose","last"],volume:["volume","totalvolume","vol"]};
  const idx={};for(const k of Object.keys(aliases))idx[k]=headers.findIndex(x=>aliases[k].includes(x));
  for(const k of ["date","open","high","low","close"])if(idx[k]<0)throw new Error("Thiếu cột bắt buộc: "+k+". Cần Date, Open, High, Low, Close.");
- const parseDate=v=>{const s=String(v||"").trim();if(/^\\d{4}-\\d{2}-\\d{2}/.test(s))return s.slice(0,10);if(/^\\d{1,2}\\/\\d{1,2}\\/\\d{4}$/.test(s)){const [m,d,y]=s.split("/");return y+"-"+m.padStart(2,"0")+"-"+d.padStart(2,"0");}const d=new Date(s);return Number.isFinite(d.getTime())?d.toISOString().slice(0,10):"";};
+ const parseDate=v=>{const s=String(v||"").trim();if(/^\d{4}-\d{2}-\d{2}/.test(s))return s.slice(0,10);if(/^\d{1,2}\\/\d{1,2}\\/\d{4}$/.test(s)){const [m,d,y]=s.split("/");return y+"-"+m.padStart(2,"0")+"-"+d.padStart(2,"0");}const d=new Date(s);return Number.isFinite(d.getTime())?d.toISOString().slice(0,10):"";};
  const out=[],seen=new Set();let invalid=0,zeroVolume=0,duplicates=0;
  for(const r of rows.slice(1)){const date=parseDate(r[idx.date]);const vals={open:Number(String(r[idx.open]??"").replace(/,/g,"")),high:Number(String(r[idx.high]??"").replace(/,/g,"")),low:Number(String(r[idx.low]??"").replace(/,/g,"")),close:Number(String(r[idx.close]??"").replace(/,/g,"")),volume:idx.volume<0?0:Number(String(r[idx.volume]??"0").replace(/,/g,""))};
   if(!date||![vals.open,vals.high,vals.low,vals.close,vals.volume].every(Number.isFinite)||vals.open<=0||vals.close<=0||vals.volume<0||vals.high<Math.max(vals.open,vals.close,vals.low)||vals.low>Math.min(vals.open,vals.close)){invalid++;continue;}
