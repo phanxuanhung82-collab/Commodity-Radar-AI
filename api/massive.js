@@ -27,6 +27,15 @@ module.exports=async(req,res)=>{
    const products=d.results;
    return reply(res,200,{ok:true,status:"CONNECTED",provider:"Massive Futures",count:products.length,pages:d.pages,hasMore:d.hasMore,products,notice:"Danh mục sản phẩm futures do Massive cung cấp; không đồng nghĩa đủ 25 mặt hàng của Radar."});
   }
+  if(action==="coverage"){
+   const codes=[...new Set(String(req.query?.codes||"").split(",").map(x=>x.trim().toUpperCase()).filter(x=>/^[A-Z0-9]{1,8}$/.test(x)))];
+   if(!codes.length)return reply(res,400,{ok:false,error:"Missing product codes"});
+   const params=new URLSearchParams({"product_code.any_of":codes.join(","),limit:"1000",sort:"product_code.asc"});
+   const d=await collect("/products?"+params.toString());
+   const products=d.results;
+   const returned=new Set(products.map(p=>String(p.product_code||"").toUpperCase()));
+   return reply(res,200,{ok:true,status:"CONNECTED",provider:"Massive Futures",requestedCodes:codes,matchedCodes:[...returned],missingCodes:codes.filter(c=>!returned.has(c)),products,pages:d.pages,hasMore:d.hasMore,checkedAt:new Date().toISOString(),notice:"Kết quả catalog API thực tế. Mã không có trong kết quả không được tự suy ra là sản phẩm tương đương."});
+  }
   if(action==="contracts"){
    const product=String(req.query?.product||"").toUpperCase();
    if(!/^[A-Z0-9]{1,8}$/.test(product))return reply(res,400,{ok:false,error:"Invalid product code"});
