@@ -101,7 +101,7 @@
  <div id="signalReplayResult" style="margin-top:8px;font-size:12px">Chưa chạy kiểm định.</div>
 </div>
 <section id="androidChartQa" class="healthbox" aria-live="polite">
- <b>ANDROID UI & CHART QA · NEXT144</b>
+ <b>ANDROID UI & CHART QA · NEXT148</b>
  <p style="margin:7px 0;color:#68717a">Kiểm tra tự động cấu trúc giao diện, cấu hình khung nến, chỉ báo và dữ liệu đang có. Đây không thay thế thao tác chạm/pinch thực tế trên điện thoại.</p>
  <div style="display:flex;gap:8px;flex-wrap:wrap">
   <button id="runAndroidChartQa" type="button" style="border:1px solid #d5dbe1;border-radius:8px;background:#fff;padding:8px 11px">Chạy kiểm tra UI & Chart</button>
@@ -1021,9 +1021,24 @@ function runAndroidChartQa(){
  add("Mã đang chọn",instrument?"PASS":"WARN",instrument?"Đang chọn "+selected+".":"Chưa chọn mã; mở một mã từ danh sách để kiểm tra dữ liệu chart.");
  const hist=Array.isArray(instrument?.history)?instrument.history:[],bad=hist.filter(x=>![x.open,x.high,x.low,x.close].every(v=>Number.isFinite(Number(v)))||Number(x.open)<=0||Number(x.close)<=0||Number(x.high)<Math.max(Number(x.open),Number(x.close),Number(x.low))||Number(x.low)>Math.min(Number(x.open),Number(x.close))).length;
  add("Lịch sử OHLC mã chọn",!instrument?"WARN":hist.length>=2&&bad===0?"PASS":"WARN",!instrument?"Chưa chọn mã.":hist.length+" nến lịch sử · "+bad+" bản ghi OHLC lỗi.");
- const manual={status:"MANUAL_REQUIRED",items:["Thử nút quay lại/danh sách trên Android","Chụm hai ngón zoom và kéo ngang pan","Đổi khung nến, bật/tắt chỉ báo","Xoay màn hình và kiểm tra toàn màn hình"]};
+ const engine=window.CommodityChartEngine;
+ let engineOk=false,engineDetail="Chart Engine chưa tải.";
+ if(engine){
+  try{
+   const sample=Array.from({length:80},(_,i)=>({time:100000+i*3600,high:120+i,low:80+i,close:100+i,volume:100+i}));
+   const v=engine.sessionVwap(sample),vp=engine.buildVolumeProfile(sample,36,.70),ichi=engine.ichimoku(sample,26);
+   engineOk=v.length===80&&vp.bins.length===36&&Math.abs(vp.totalVolume-sample.reduce((a,x)=>a+x.volume,0))<1e-6&&ichi.tenkan.length>0&&ichi.senkouA.some(p=>p.time>sample.at(-1).time)&&ichi.chikou.length===54;
+   engineDetail=engineOk?"VWAP, Volume Profile và Ichimoku self-check đạt.":"Kết quả helper không khớp kỳ vọng.";
+  }catch(e){engineDetail="Engine self-check lỗi: "+String(e.message||e);}
+ }
+ add("Chart Engine math",engineOk?"PASS":"BLOCK",engineDetail);
+ const visibleRange=tvChart?.timeScale?.().getVisibleLogicalRange?.();
+ const rangeOk=!!visibleRange&&Number.isFinite(visibleRange.from)&&Number.isFinite(visibleRange.to)&&visibleRange.to>visibleRange.from;
+ add("Viewport / zoom state",rangeOk?"PASS":tvChart?"WARN":"WARN",rangeOk?"Đọc được vùng hiển thị hiện tại.": "Chưa có vùng hiển thị; mở biểu đồ có dữ liệu để kiểm tra.");
+ add("Overlay renderer",tvProfileOverlayCleanup?"PASS":"WARN",tvProfileOverlayCleanup?"Renderer overlay đã được gắn (Volume Profile/Ichimoku).":"Bật Volume Profile hoặc Ichimoku để kiểm tra lớp phủ.");
+ const manual={status:"MANUAL_REQUIRED",items:["Trên Android thật: chụm hai ngón zoom và kéo ngang pan","Bấm +/−, Vừa màn hình và Danh sách","Đổi 1D/1W/1M/4H/1H/15P/5P/1P","Bật/tắt VWAP, Volume Profile, Ichimoku và kiểm tra giữ vùng xem","Xoay màn hình và kiểm tra toàn màn hình"]};
  const pass=checks.filter(x=>x.status==="PASS").length,block=checks.filter(x=>x.status==="BLOCK").length,warn=checks.filter(x=>x.status==="WARN").length;
- androidChartQaLast={suite:"Commodity Radar AI NEXT144",checkedAt:new Date().toISOString(),summary:{pass,block,warn,total:checks.length},checks,androidManual:manual,selectedSymbol:selected||null,timeframe:has("interval")?$("interval").value:null,historyBars:hist.length,invalidOhlc:bad};
+ androidChartQaLast={suite:"Commodity Radar AI NEXT148",checkedAt:new Date().toISOString(),summary:{pass,block,warn,total:checks.length},checks,androidManual:manual,selectedSymbol:selected||null,timeframe:has("interval")?$("interval").value:null,historyBars:hist.length,invalidOhlc:bad};
  $("androidChartQaResult").innerHTML="<b>"+pass+" PASS · "+warn+" WARN · "+block+" BLOCK</b><br>"+checks.map(x=>"<div><b>"+x.status+"</b> · "+x.name+" — "+x.detail.replace(/&/g,"&amp;").replace(/</g,"&lt;")+"</div>").join("")+"<div style='margin-top:8px;color:#9a650b'><b>Android manual test required:</b> pinch zoom, pan, back, đổi timeframe/chỉ báo và xoay màn hình. Các thao tác cảm ứng không thể xác nhận bằng kiểm tra DOM.</div>";
  $("exportAndroidChartQa").disabled=false;
  return androidChartQaLast;
