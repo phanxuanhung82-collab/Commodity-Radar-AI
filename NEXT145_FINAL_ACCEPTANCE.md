@@ -19,15 +19,28 @@
 - GitHub Actions push workflow runs returned an empty list for NEXT144.
 - Vercel runtime log query for NEXT144 Preview, last 50 minutes, levels warning/error/fatal: no matching logs found. This is not proof of functional correctness or that every route was exercised.
 - Static source checks on NEXT144 confirmed the Android QA panel, run/export buttons, timeframe and indicator checks, manual touch-test disclosure, and NEXT145 checklist are present.
-- NEXT144 code was not subjected to an automated browser session or physical Android touch/pinch test.
+- NEXT144 code was not subjected to a physical Android touch/pinch test.
+
+### NEXT145 live Preview checks (2026-12-21)
+- NEXT145 Vercel Preview deployment: READY, target preview, deployment ID dpl_9xX656uV1csoBsBZGEF4P7vBUSRD.
+- Preview URL: https://commodity-radar-ai-next85-9rfvlklj9-phanxuanhung82-4667.vercel.app
+- GitHub combined commit status for NEXT145: Vercel = success. GitHub Actions push workflow runs: none returned.
+- Root page: HTTP 200.
+- /api/radar?years=5: HTTP 200, 25 symbols returned, 23 have at least 200 bars. Aggregate quality summary reports 768 invalid OHLC rows, 0 duplicate dates, 1,473 zero-volume rows, and 16 large daily moves.
+- Per-symbol Data Quality Gate: 11 PASS, 14 BLOCK. BLOCK reasons include missing history (CC=F and LBS=F), fallback/unranked provider (CT=F, ZM=F, ZL=F, KE=F, OJ=F, HE=F, GF=F), and large-move review flags (NG=F, HO=F, SI=F, HG=F, ZW=F). Flags can overlap.
+- Intraday API for GC=F returned HTTP 200 on 1m, 5m, 15m, 1h and 4h; counts returned were 7,385 / 13,441 / 4,494 / 13,738 / 3,719 respectively. 4h is aggregated from 1h.
+- Intraday quality filtering rejected 1,769/9,154 (1m), 3,423/16,864 (5m), 1,129/5,623 (15m), and 3,655/17,393 (1h) source rows as invalid OHLC; no invalid timestamps, duplicate timestamps, or invalid-volume rows were reported in these samples. This is a meaningful source-data rejection rate; inspect provider null/partial bars and chart gaps before treating intraday as fully accepted.
+- Invalid symbol request returned HTTP 400 as expected.
+- Preview runtime logs query for the last 50 minutes at warning/error/fatal levels returned no matching logs. This is not proof that every route was exercised or bug-free.
 
 ## Acceptance status
 - Source integrity / branch isolation: PASS (changes committed only to the feature branch).
-- NEXT144 Preview build: PASS (Vercel READY; Vercel commit status success).
-- NEXT145 Preview build: PENDING until Vercel finishes deployment for the NEXT145 commit.
-- API live request tests: NOT RUN in this audit.
+- NEXT144 and NEXT145 Preview builds: PASS (Vercel READY; Vercel commit status success).
+- Root and tested API routes: PASS for HTTP response/shape checks only.
+- Data quality acceptance across 25 symbols: BLOCKED / CONDITIONAL (11 PASS, 14 BLOCK; 2 symbols have no history and fallback symbols remain unranked).
+- Intraday data acceptance: CONDITIONAL; source bars are filtered, but invalid OHLC rejection rates are substantial and need provider-level investigation.
 - Physical Android interaction (back, pinch zoom, pan, rotate, indicator toggles): MANUAL ACCEPTANCE REQUIRED.
-- Full end-to-end market data validation across all 25 symbols: NOT CLAIMED.
+- Full browser interaction and visual regression: NOT RUN.
 
 ## Manual acceptance checklist
 1. Open the NEXT145 Preview URL after its deployment becomes READY.
