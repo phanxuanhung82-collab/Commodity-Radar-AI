@@ -8,6 +8,15 @@ module.exports=async(req,res)=>{
  const action=String(req.query?.action||"contracts");
  const headers={Authorization:"Bearer "+token,Accept:"application/json"};
  try{
+  if(action==="overview"){
+   const categories=["Metals","Energies","Grains","Softs"];
+   const results=await Promise.all(categories.map(async category=>{
+    const r=await fetch(BASE+"/symbols/commodities/"+category,{headers,signal:AbortSignal.timeout(12000)});
+    if(!r.ok)throw new Error("FireAnt "+category+" HTTP "+r.status);
+    const data=await r.json();return {category,count:Array.isArray(data)?data.length:0,contracts:Array.isArray(data)?data:[]};
+   }));
+   return json(res,200,{ok:true,provider:"FireAnt REST API",status:"CONNECTED",authenticated:true,updatedAt:new Date().toISOString(),categories:results.map(({category,count})=>({category,count})),contractCatalog:results.flatMap(x=>x.contracts),notice:"Danh mục hợp đồng tháng cụ thể từ FireAnt. Chưa xác nhận endpoint giá realtime; historical quotes được cung cấp riêng."});
+  }
   if(action==="contracts"){
    const category=String(req.query?.category||"Metals");
    if(!CATEGORIES.has(category))return json(res,400,{ok:false,error:"Unsupported commodity category"});
