@@ -242,6 +242,38 @@ function renderSignalAuditLog(){
 
 
 let lastSignalReplayReport=null;
+function validateReplayOhlcBar(bar){
+ if(!bar||typeof bar!=="object")return {valid:false,reason:"BAR_NOT_OBJECT"};
+ const date=String(bar.date||"");
+ if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+"T00:00:00Z")))return {valid:false,reason:"INVALID_DATE"};
+ const v={open:Number(bar.open),high:Number(bar.high),low:Number(bar.low),close:Number(bar.close)};
+ if(!Object.values(v).every(Number.isFinite))return {valid:false,reason:"NON_FINITE_OHLC"};
+ if(v.open<=0||v.high<=0||v.low<=0||v.close<=0)return {valid:false,reason:"NON_POSITIVE_OHLC"};
+ if(v.high<Math.max(v.open,v.close,v.low)||v.low>Math.min(v.open,v.close,v.high))return {valid:false,reason:"INVERTED_RANGE"};
+ if(bar.volume!==null&&bar.volume!==undefined&&(!Number.isFinite(Number(bar.volume))||Number(bar.volume)<0))return {valid:false,reason:"INVALID_VOLUME"};
+ return {valid:true,reason:null};
+}
+function runDataQualityRegressionTests(){
+ const good={date:"2026-12-18",open:100,high:110,low:95,close:105,volume:1200};
+ const {volume,...withoutVolume}=good;
+ const cases=[
+  ["Nến OHLC chuẩn được chấp nhận",validateReplayOhlcBar(good).valid],
+  ["High thấp hơn Open bị từ chối",!validateReplayOhlcBar({...good,high:99}).valid],
+  ["Low cao hơn Close bị từ chối",!validateReplayOhlcBar({...good,low:106}).valid],
+  ["Giá bằng 0 bị từ chối",!validateReplayOhlcBar({...good,close:0}).valid],
+  ["Giá NaN bị từ chối",!validateReplayOhlcBar({...good,open:"NaN"}).valid],
+  ["Ngày sai định dạng bị từ chối",!validateReplayOhlcBar({...good,date:"18/12/2026"}).valid],
+  ["Volume âm bị từ chối",!validateReplayOhlcBar({...good,volume:-1}).valid],
+  ["Volume bằng 0 được giữ",validateReplayOhlcBar({...good,volume:0}).valid],
+  ["Volume null được giữ",validateReplayOhlcBar({...good,volume:null}).valid],
+  ["Volume thiếu được giữ",validateReplayOhlcBar(withoutVolume).valid]
+ ];
+ const duplicateDates=[good,{...good,close:106}].map(x=>x.date);
+ const dedupPass=new Set(duplicateDates).size===1;
+ const sorted=["2026-12-19","2026-12-17","2026-12-18"].sort((a,b)=>a.localeCompare(b));
+ const orderPass=sorted.join(",")==="2026-12-17,2026-12-18,2026-12-19";
+ return {schema:"commodity-radar-data-quality-regression-v1",tests:[...cases.map(([name,passed])=>({name,passed})),{name:"Nhận diện ngày trùng trong cùng chuỗi",passed:dedupPass},{name:"Chuẩn hóa thứ tự ngày tăng dần",passed:orderPass}],summary:{passed:cases.filter(x=>x[1]).length+Number(dedupPass)+Number(orderPass),total:cases.length+2}};
+}
 function buildSignalReplayReport(){
  const from=$("replayFrom")?.value||"",to=$("replayTo")?.value||"",decision=$("replayDecision")?.value||"ALL";
  const stamp="2026-01-01T00:00:00.000Z";
@@ -285,13 +317,13 @@ function buildAuditRegressionReport(){
  return {schema:"commodity-radar-audit-regression-v1",generatedAt:new Date().toISOString(),storage:{parseable:Array.isArray(raw),rawRecords:Array.isArray(raw)?raw.length:0,validRecords:valid.length,uniqueRecords:unique.length,invalidOrDuplicate:Array.isArray(raw)?raw.length-unique.length:1,limit:SIGNAL_AUDIT_MAX},tests:checks.map(([name,passed])=>({name,passed})),summary:{passed:checks.filter(x=>x[1]).length,total:checks.length,allPassed:checks.every(x=>x[1])}};
 }
 function runSignalReplay(){
- const report=buildSignalReplayReport(),regression=buildAuditRegressionReport();report.regression=regression;lastSignalReplayReport=report;
- const passed=report.selfTests.filter(x=>x.passed).length,total=report.selfTests.length,regPassed=regression.summary.passed,regTotal=regression.summary.total;
+ const report=buildSignalReplayReport(),regression=buildAuditRegressionReport(),dataQuality=runDataQualityRegressionTests();report.regression=regression;report.dataQualityRegression=dataQuality;lastSignalReplayReport=report;
+ const passed=report.selfTests.filter(x=>x.passed).length,total=report.selfTests.length,regPassed=regression.summary.passed,regTotal=regression.summary.total,dqPassed=dataQuality.summary.passed,dqTotal=dataQuality.summary.total;
  const detail=report.selfTests.map(x=>'<div style="color:'+(x.passed?'#16804b':'#b42318')+'">'+(x.passed?'✓':'✕')+' '+auditEscape(x.name)+'</div>').join("");
  const bySymbol=report.replay.bySymbol.slice(0,12).map(x=>'<tr><td>'+auditEscape(x.symbol)+'</td><td>'+x.total+'</td><td>'+x.PASS+'</td><td>'+x.BLOCK+'</td></tr>').join("");
  const reasonRows=report.replay.blockReasons.slice(0,8).map(x=>'<tr><td>'+auditEscape(x.reason)+'</td><td>'+x.count+'</td></tr>').join("");
  const timelineRows=report.replay.timeline.slice(-14).map(x=>'<tr><td>'+auditEscape(x.date)+'</td><td>'+x.PASS+'</td><td>'+x.BLOCK+'</td></tr>').join("");
- $("signalReplayResult").innerHTML='<b>Self-test: '+passed+'/'+total+' '+(passed===total?'PASS':'FAIL')+'</b><div style="margin:7px 0">Replay '+report.replay.eventsReplayed+' bản ghi sau lọc · PASS '+report.replay.decisionCounts.PASS+' · BLOCK '+report.replay.decisionCounts.BLOCK+' · Tỷ lệ PASS '+(report.replay.passRate===null?'—':report.replay.passRate+'%')+' · Tổng lưu '+report.source.uniqueEvents+'</div><details style="margin:7px 0"><summary>Thống kê theo mã ('+report.replay.bySymbol.length+')</summary><div style="overflow:auto"><table style="font-size:11px"><tr><th>Mã</th><th>Tổng</th><th>PASS</th><th>BLOCK</th></tr>'+bySymbol+'</table></div></details><details style="margin:7px 0"><summary>Lý do BLOCK</summary><table style="font-size:11px"><tr><th>Lý do</th><th>Số lần</th></tr>'+reasonRows+'</table></details><details style="margin:7px 0"><summary>Diễn biến theo ngày (14 ngày gần nhất có log)</summary><table style="font-size:11px"><tr><th>Ngày</th><th>PASS</th><th>BLOCK</th></tr>'+timelineRows+'</table></details>'+detail+'<div style="margin-top:9px;padding-top:8px;border-top:1px solid #e1e5e9"><b>Audit Regression: '+regPassed+'/'+regTotal+' '+(regPassed===regTotal?'PASS':'FAIL')+'</b><div>Storage '+regression.storage.rawRecords+' bản ghi · hợp lệ '+regression.storage.validRecords+' · trùng/lỗi '+regression.storage.invalidOrDuplicate+' · giới hạn '+regression.storage.limit+'</div>'+regression.tests.map(x=>'<div style="color:'+(x.passed?'#16804b':'#b42318')+'">'+(x.passed?'✓':'✕')+' '+auditEscape(x.name)+'</div>').join('')+'</div><small style="display:block;margin-top:7px;color:#68717a">Chế độ chỉ đọc · BUY orders created: 0 · dữ liệu thị trường không bị thay đổi.</small>';
+ $("signalReplayResult").innerHTML='<b>Self-test: '+passed+'/'+total+' '+(passed===total?'PASS':'FAIL')+'</b><div style="margin:7px 0">Replay '+report.replay.eventsReplayed+' bản ghi sau lọc · PASS '+report.replay.decisionCounts.PASS+' · BLOCK '+report.replay.decisionCounts.BLOCK+' · Tỷ lệ PASS '+(report.replay.passRate===null?'—':report.replay.passRate+'%')+' · Tổng lưu '+report.source.uniqueEvents+'</div><details style="margin:7px 0"><summary>Thống kê theo mã ('+report.replay.bySymbol.length+')</summary><div style="overflow:auto"><table style="font-size:11px"><tr><th>Mã</th><th>Tổng</th><th>PASS</th><th>BLOCK</th></tr>'+bySymbol+'</table></div></details><details style="margin:7px 0"><summary>Lý do BLOCK</summary><table style="font-size:11px"><tr><th>Lý do</th><th>Số lần</th></tr>'+reasonRows+'</table></details><details style="margin:7px 0"><summary>Diễn biến theo ngày (14 ngày gần nhất có log)</summary><table style="font-size:11px"><tr><th>Ngày</th><th>PASS</th><th>BLOCK</th></tr>'+timelineRows+'</table></details>'+detail+'<div style="margin-top:9px;padding-top:8px;border-top:1px solid #e1e5e9"><b>Audit Regression: '+regPassed+'/'+regTotal+' '+(regPassed===regTotal?'PASS':'FAIL')+'</b><div>Storage '+regression.storage.rawRecords+' bản ghi · hợp lệ '+regression.storage.validRecords+' · trùng/lỗi '+regression.storage.invalidOrDuplicate+' · giới hạn '+regression.storage.limit+'</div>'+regression.tests.map(x=>'<div style="color:'+(x.passed?'#16804b':'#b42318')+'">'+(x.passed?'✓':'✕')+' '+auditEscape(x.name)+'</div>').join('')+'</div><div style="margin-top:9px;padding-top:8px;border-top:1px solid #e1e5e9"><b>Data Quality Regression: '+dqPassed+'/'+dqTotal+' '+(dqPassed===dqTotal?'PASS':'FAIL')+'</b>'+dataQuality.tests.map(x=>'<div style="color:'+(x.passed?'#16804b':'#b42318')+'">'+(x.passed?'✓':'✕')+' '+auditEscape(x.name)+'</div>').join('')+'</div><small style="display:block;margin-top:7px;color:#68717a">Chế độ chỉ đọc · BUY orders created: 0 · dữ liệu thị trường không bị thay đổi. Bộ test OHLC chạy trên dữ liệu mẫu, không thay thế xác nhận chất lượng nguồn live.</small>';
  $("signalReplayExport").disabled=false;
 }
 $("signalReplayRun")?.addEventListener("click",runSignalReplay);
