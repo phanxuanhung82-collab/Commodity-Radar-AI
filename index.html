@@ -127,6 +127,7 @@
 <script src="/chart-engine.js"></script>
 <script>
 const $=id=>document.getElementById(id);
+async function fetchWithTimeout(url,options={},timeoutMs=9000){const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),timeoutMs);try{return await fetch(url,{...options,signal:controller.signal});}finally{clearTimeout(timer);}}
 let market=null,fx=null,activeCat="all",selected=null,isLoadingMarket=false,lastAutoRefresh=0;
 const fmt=(x,d=2)=>Number.isFinite(Number(x))?Number(x).toLocaleString("en-US",{maximumFractionDigits:d}):"—";
 const assets={
@@ -474,7 +475,7 @@ async function loadFireAntCatalog(){
  const help=$("fireantHelp"),select=$("fireantSelect"),button=$("fireantLoad");
  button.disabled=true;help.textContent="Đang yêu cầu danh mục hợp đồng FireAnt…";
  try{
-  const r=await fetch("/api/fireant?action=overview",{cache:"no-store"});
+  const r=await fetchWithTimeout("/api/fireant?action=overview",{cache:"no-store"},9000);
   const d=await r.json();
   if(d.status==="AUTH_REQUIRED"){help.textContent="Chưa kết nối: cần cấu hình FIREANT_ACCESS_TOKEN trong Vercel Preview (OAuth2 symbols-read).";return;}
   if(!r.ok||!d.ok)throw new Error(d.error||"Không tải được danh mục");
@@ -623,14 +624,14 @@ async function checkProviderStatuses(){
  }catch(e){providerBadge("fireantStatus","FireAnt","error",String(e.message||e));}
  try{
   const codes=[...new Set(radarMassiveMap.map(x=>x[1]))].join(",");
-  const r=await fetch("/api/massive?action=coverage&codes="+encodeURIComponent(codes),{cache:"no-store"}),d=await r.json();
+  const r=await fetchWithTimeout("/api/massive?action=coverage&codes="+encodeURIComponent(codes),{cache:"no-store"},9000),d=await r.json();
   if(d.status==="AUTH_REQUIRED")providerBadge("massiveStatus","Massive","missing","thiếu MASSIVE_API_KEY");
   else if(r.ok&&d.ok)providerBadge("massiveStatus","Massive","connected",(d.matchedCodes||[]).length+"/"+(d.requestedCodes||[]).length+" mã catalog");
   else if(r.status===401||r.status===403)providerBadge("massiveStatus","Massive","auth",d.error||"API key không hợp lệ/quyền bị từ chối");
   else providerBadge("massiveStatus","Massive","error",d.error||"API không phản hồi");
  }catch(e){providerBadge("massiveStatus","Massive","error",String(e.message||e));}
  try{
-  const r=await fetch("/api/databento?action=status",{cache:"no-store"}),d=await r.json();
+  const r=await fetchWithTimeout("/api/databento?action=status",{cache:"no-store"},9000),d=await r.json();
   if(d.status==="AUTH_REQUIRED")providerBadge("databentoStatus","Databento","missing","thiếu DATABENTO_API_KEY");
   else if(d.status==="CONFIGURED_UNVERIFIED")providerBadge("databentoStatus","Databento","configured","có key; chưa xác thực dataset/chi phí");
   else if(r.ok&&d.ok)providerBadge("databentoStatus","Databento","connected","status API OK; chưa truy vấn OHLC");
@@ -640,7 +641,7 @@ async function checkProviderStatuses(){
 async function loadFireAntStatus(){
  const el=$("dualstatus");if(!el)return;
  try{
-  const r=await fetch("/api/fireant?action=overview",{cache:"no-store"});
+  const r=await fetchWithTimeout("/api/fireant?action=overview",{cache:"no-store"},9000);
   const d=await r.json();
   if(d.status==="AUTH_REQUIRED"){
    el.innerHTML='<b>DUAL DATA ENGINE</b> · FireAnt: <b>CHƯA KẾT NỐI</b><br><small>Đã có adapter danh mục hợp đồng và lịch sử. Cần OAuth2 FireAnt (scope symbols-read). Nguồn futures liên tục vẫn hoạt động độc lập.</small>';
