@@ -20,7 +20,7 @@
 <script src="https://unpkg.com/lightweight-charts@5.4.0/dist/lightweight-charts.standalone.production.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-let market=null,fx=null,activeCat="all",selected=null;
+let market=null,fx=null,activeCat="all",selected=null,isLoadingMarket=false,lastAutoRefresh=0;
 const fmt=(x,d=2)=>Number.isFinite(Number(x))?Number(x).toLocaleString("en-US",{maximumFractionDigits:d}):"—";
 const assets={
 "ZC=F":{cat:"agri",name:"Ngô",exchange:"CBOT",unit:"cent/bushel",scale:.01,kg:25.4012},
