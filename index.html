@@ -100,6 +100,24 @@
  <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><label style="font-size:12px">Từ ngày <input id="replayFrom" type="date" style="padding:6px;border:1px solid #d5dbe1;border-radius:7px"></label><label style="font-size:12px">Đến ngày <input id="replayTo" type="date" style="padding:6px;border:1px solid #d5dbe1;border-radius:7px"></label><label style="font-size:12px">Quyết định <select id="replayDecision" style="padding:6px;border:1px solid #d5dbe1;border-radius:7px"><option value="ALL">Tất cả</option><option value="PASS">PASS</option><option value="BLOCK">BLOCK</option></select></label></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="signalReplayRun" type="button" style="border:1px solid #d5dbe1;border-radius:8px;background:#fff;padding:8px 11px">Chạy Replay & Self-test</button><button id="signalReplayExport" type="button" disabled style="border:1px solid #d5dbe1;border-radius:8px;background:#fff;padding:8px 11px">Xuất báo cáo Replay</button></div>
  <div id="signalReplayResult" style="margin-top:8px;font-size:12px">Chưa chạy kiểm định.</div>
 </div>
+<section id="androidChartQa" class="healthbox" aria-live="polite">
+ <b>ANDROID UI & CHART QA · NEXT144</b>
+ <p style="margin:7px 0;color:#68717a">Kiểm tra tự động cấu trúc giao diện, cấu hình khung nến, chỉ báo và dữ liệu đang có. Đây không thay thế thao tác chạm/pinch thực tế trên điện thoại.</p>
+ <div style="display:flex;gap:8px;flex-wrap:wrap">
+  <button id="runAndroidChartQa" type="button" style="border:1px solid #d5dbe1;border-radius:8px;background:#fff;padding:8px 11px">Chạy kiểm tra UI & Chart</button>
+  <button id="exportAndroidChartQa" type="button" disabled style="border:1px solid #d5dbe1;border-radius:8px;background:#fff;padding:8px 11px">Xuất QA JSON</button>
+  <button id="showNext145Checklist" type="button" style="border:1px solid #d5dbe1;border-radius:8px;background:#fff;padding:8px 11px">NEXT145 · Checklist</button>
+ </div>
+ <div id="androidChartQaResult" style="margin-top:9px;font-size:12px;line-height:1.65">Chưa chạy kiểm tra.</div>
+ <div id="next145Checklist" hidden style="margin-top:9px;padding:10px;border-radius:8px;background:#f4f6f8;font-size:12px;line-height:1.7">
+  <b>Checklist nghiệm thu cuối · NEXT145</b><br>
+  1. Mở một mã có lịch sử và kiểm tra nến 1D/1W/1M.<br>
+  2. Thử lần lượt 4H/1H/15P/5P/1P; xác nhận nguồn có dữ liệu hoặc cảnh báo thiếu dữ liệu rõ ràng.<br>
+  3. Trên Android: chụm hai ngón để zoom, kéo ngang để pan, bấm “Vừa màn hình”.<br>
+  4. Bật/tắt EMA, MA, Bollinger, Ichimoku, MACD và RSI; thử toàn màn hình và nút quay lại.<br>
+  5. Xác nhận không treo, không tràn màn hình; lưu ảnh/video lỗi nếu có.
+ </div>
+</section>
 <div id="status" class="status">Đang tải dữ liệu giá cuối ngày…</div>
 <section id="chartbox" class="chartbox"><div class="charthead"><h2 id="charttitle">Biểu đồ nến</h2><button id="homechart">⌂ Danh sách</button><select id="interval" aria-label="Khung nến"><option value="1D">Nến 1D</option><option value="1W">Nến 1W</option><option value="1M">Nến 1M</option><option value="4h">Nến 4H</option><option value="1h">Nến 1H</option><option value="15m">Nến 15P</option><option value="5m">Nến 5P</option><option value="1m">Nến 1P</option></select><select id="range" aria-label="Khoảng xem"><option value="63" selected>3 tháng</option><option value="126">6 tháng</option><option value="252">1 năm</option><option value="756">3 năm</option><option value="1260">5 năm</option><option value="all">Toàn bộ</option></select><button id="zoomout" aria-label="Thu nhỏ">−</button><button id="zoomin" aria-label="Phóng to">+</button><button id="fitchart">Vừa màn hình</button><button id="fullscreenchart">⛶</button><button id="closechart">×</button></div><div class="modebar"><b>Chế độ chỉ báo miễn phí</b><select id="indicatorMode"><option value="basic" selected>Cơ bản</option><option value="advanced">Nâng cao</option><option value="pro">Chuyên nghiệp</option></select><span id="modeHint">EMA · RSI · MACD</span></div>
 <div class="indicatorbar">
@@ -930,5 +948,40 @@ async function loadLocalCsvHistory(){
  finally{button.disabled=false;}
 }
 $("csvHistoryLoad").addEventListener("click",loadLocalCsvHistory);
-$("providerRecheck").addEventListener("click",async()=>{const b=$("providerRecheck"),o=$("providerConfigResult");b.disabled=true;o.textContent="Đang kiểm tra trạng thái API…";try{await checkProviderStatuses();o.textContent="Đã kiểm tra lại. Xem trạng thái tại từng thẻ FireAnt, Massive và Databento bên dưới.";}finally{b.disabled=false;}});load();loadFireAntStatus();checkProviderStatuses();
+$("providerRecheck").addEventListener("click",async()=>{const b=$("providerRecheck"),o=$("providerConfigResult");b.disabled=true;o.textContent="Đang kiểm tra trạng thái API…";try{await checkProviderStatuses();o.textContent="Đã kiểm tra lại. Xem trạng thái tại từng thẻ FireAnt, Massive và Databento bên dưới.";}finally{b.disabled=false;}});
+let androidChartQaLast=null;
+function runAndroidChartQa(){
+ const checks=[],add=(name,status,detail)=>checks.push({name,status,detail});
+ const has=id=>!!document.getElementById(id);
+ const required=["chartbox","chart","charttitle","interval","range","indicatorMode","homechart","back","zoomout","zoomin","fitchart","fullscreenchart","closechart","chartnote"];
+ const missing=required.filter(id=>!has(id));
+ add("Chart DOM",missing.length?"BLOCK":"PASS",missing.length?"Thiếu: "+missing.join(", "):"Đủ "+required.length+" thành phần chính.");
+ const expected=["1D","1W","1M","4h","1h","15m","5m","1m"],tf=[...($( "interval").options||[])].map(o=>o.value),missingTf=expected.filter(v=>!tf.includes(v));
+ add("8 khung thời gian",missingTf.length?"BLOCK":"PASS",missingTf.length?"Thiếu: "+missingTf.join(", "):"Có đủ 1D/1W/1M/4H/1H/15P/5P/1P.");
+ const indicatorIds=["ma10","ma20","ma50","ma100","ma200","ema9","ema21","ema50","ema200","bb20","ichimoku","macd","rsi14","vwap","obv","atr14","cci20","adx14","mfi14","vp24"],missingIndicators=indicatorIds.filter(id=>!has(id));
+ add("Điều khiển chỉ báo",missingIndicators.length?"BLOCK":"PASS",missingIndicators.length?"Thiếu: "+missingIndicators.join(", "):indicatorIds.length+" công tắc chỉ báo hiện diện.");
+ add("Thư viện biểu đồ",window.LightweightCharts?"PASS":"BLOCK",window.LightweightCharts?"Lightweight Charts đã tải.":"Thư viện chưa tải; kiểm tra mạng/CDN.");
+ add("Chart instance",tvChart?"PASS":"WARN",tvChart?"Đã khởi tạo chart instance.":"Chưa có chart instance; mở một mã có dữ liệu để kiểm tra.");
+ const instruments=market?.instruments||[],instrument=selected?instruments.find(x=>x.symbol===selected):null;
+ add("Radar data",instruments.length?"PASS":"BLOCK",instruments.length?instruments.length+" mã đã tải từ API.":"Chưa có danh sách market.instruments.");
+ add("Mã đang chọn",instrument?"PASS":"WARN",instrument?"Đang chọn "+selected+".":"Chưa chọn mã; mở một mã từ danh sách để kiểm tra dữ liệu chart.");
+ const hist=Array.isArray(instrument?.history)?instrument.history:[],bad=hist.filter(x=>![x.open,x.high,x.low,x.close].every(v=>Number.isFinite(Number(v)))||Number(x.open)<=0||Number(x.close)<=0||Number(x.high)<Math.max(Number(x.open),Number(x.close),Number(x.low))||Number(x.low)>Math.min(Number(x.open),Number(x.close))).length;
+ add("Lịch sử OHLC mã chọn",!instrument?"WARN":hist.length>=2&&bad===0?"PASS":"WARN",!instrument?"Chưa chọn mã.":hist.length+" nến lịch sử · "+bad+" bản ghi OHLC lỗi.");
+ const manual={status:"MANUAL_REQUIRED",items:["Thử nút quay lại/danh sách trên Android","Chụm hai ngón zoom và kéo ngang pan","Đổi khung nến, bật/tắt chỉ báo","Xoay màn hình và kiểm tra toàn màn hình"]};
+ const pass=checks.filter(x=>x.status==="PASS").length,block=checks.filter(x=>x.status==="BLOCK").length,warn=checks.filter(x=>x.status==="WARN").length;
+ androidChartQaLast={suite:"Commodity Radar AI NEXT144",checkedAt:new Date().toISOString(),summary:{pass,block,warn,total:checks.length},checks,androidManual:manual,selectedSymbol:selected||null,timeframe:has("interval")?$("interval").value:null,historyBars:hist.length,invalidOhlc:bad};
+ $("androidChartQaResult").innerHTML="<b>"+pass+" PASS · "+warn+" WARN · "+block+" BLOCK</b><br>"+checks.map(x=>"<div><b>"+x.status+"</b> · "+x.name+" — "+x.detail.replace(/&/g,"&amp;").replace(/</g,"&lt;")+"</div>").join("")+"<div style='margin-top:8px;color:#9a650b'><b>Android manual test required:</b> pinch zoom, pan, back, đổi timeframe/chỉ báo và xoay màn hình. Các thao tác cảm ứng không thể xác nhận bằng kiểm tra DOM.</div>";
+ $("exportAndroidChartQa").disabled=false;
+ return androidChartQaLast;
+}
+function exportAndroidChartQa(){
+ if(!androidChartQaLast)return;
+ const blob=new Blob([JSON.stringify(androidChartQaLast,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="commodity-radar-android-chart-qa-"+new Date().toISOString().slice(0,10)+".json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1200);
+}
+$("runAndroidChartQa").addEventListener("click",runAndroidChartQa);
+$("exportAndroidChartQa").addEventListener("click",exportAndroidChartQa);
+$("showNext145Checklist").addEventListener("click",()=>{const el=$("next145Checklist");el.hidden=!el.hidden;});
+
+load();loadFireAntStatus();checkProviderStatuses();
 </script></body></html>
