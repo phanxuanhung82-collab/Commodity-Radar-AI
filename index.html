@@ -124,6 +124,7 @@
 <label><input type="checkbox" id="ma10" checked> MA10</label><label><input type="checkbox" id="ma20"> MA20</label><label><input type="checkbox" id="ma50" checked> MA50</label><label><input type="checkbox" id="ma100"> MA100</label><label><input type="checkbox" id="ma200" checked> MA200</label><label><input type="checkbox" id="ema9"> EMA9</label><label><input type="checkbox" id="ema21" checked> EMA21</label><label><input type="checkbox" id="ema50"> EMA50</label><label><input type="checkbox" id="ema200"> EMA200</label><label><input type="checkbox" id="bb20"> Bollinger</label><label><input type="checkbox" id="ichimoku"> Ichimoku</label><label><input type="checkbox" id="macd" checked> MACD</label><label><input type="checkbox" id="rsi14" checked> RSI14</label><label><input type="checkbox" id="vwap"> VWAP</label><label><input type="checkbox" id="obv"> OBV</label><label><input type="checkbox" id="atr14"> ATR14</label><label><input type="checkbox" id="cci20"> CCI20</label><label><input type="checkbox" id="adx14"> ADX14</label><label><input type="checkbox" id="mfi14"> MFI14</label><label><input type="checkbox" id="vp24"> Volume Profile</label></div><div class="signalbox" id="signalbox"><div class="signalhead"><b>Tín hiệu kỹ thuật</b><span id="signalSummary">Chờ dữ liệu</span></div><div class="signalgrid"><div><small>EMA 9/21</small><b id="emaSignal">—</b></div><div><small>MACD</small><b id="macdSignal">—</b></div><div><small>RSI14</small><b id="rsiSignal">—</b></div><div><small>Xu hướng tổng hợp</small><b id="overallSignal">—</b></div></div><div class="signalsettings"><label>RSI quá bán <input id="rsiLow" type="number" min="5" max="45" value="30"></label><label>RSI quá mua <input id="rsiHigh" type="number" min="55" max="95" value="70"></label><label><input id="signalAlerts" type="checkbox"> Hiện cảnh báo tín hiệu mới</label></div><small id="signalNote">Tín hiệu chỉ hỗ trợ quan sát, không phải khuyến nghị mua/bán.</small></div><div class="patternbox"><div class="signalhead"><b>Mô hình giá kinh điển</b><span id="patternSummary">Đang chờ dữ liệu</span></div><div id="patternResults" class="patternmuted">Chọn mã hàng hóa để quét VCP, hai đáy/đỉnh và vai–đầu–vai.</div><small class="patternmuted">Nhận diện định lượng sơ bộ từ OHLC; cần xác nhận bằng khối lượng, bối cảnh xu hướng và phá vỡ neckline/điểm pivot.</small></div><div class="chartwrap"><div class="charttools"><button id="chartzoomout" aria-label="Thu nhỏ">−</button><button id="chartzoomin" aria-label="Phóng to">+</button><button id="charthome" aria-label="Về danh sách">⌂</button></div><div id="chart" role="img" aria-label="Biểu đồ nến tương tác"></div></div><div class="chartnote" id="chartnote">Chọn một mặt hàng trong danh sách để xem biểu đồ nến.</div></section>
 <div class="foot">Biểu đồ tương tác sử dụng <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>. Giá futures quốc tế, dữ liệu cuối ngày (không phải báo giá realtime). Cột quy đổi là giá hợp đồng quốc tế quy đổi toán học sang VND/lượng, VND/kg hoặc VND/lít theo tỷ giá USD/VND tham chiếu; KHÔNG phải giá giao dịch nội địa Việt Nam, không phải giá mua/bán của doanh nghiệp. Chưa gồm thuế, phí, vận chuyển, premium/discount, chất lượng và khác biệt quy cách hợp đồng. Hợp đồng không có hệ số quy đổi phù hợp sẽ không hiển thị giá quy đổi.</div>
 <script src="https://unpkg.com/lightweight-charts@5.4.0/dist/lightweight-charts.standalone.production.js"></script>
+<script src="/chart-engine.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 let market=null,fx=null,activeCat="all",selected=null,isLoadingMarket=false,lastAutoRefresh=0;
@@ -637,7 +638,7 @@ async function load(){
  const fxTask=(async()=>{try{const data=await fetchJson("/api/fx",12000);fx=data;$("fxstatus").innerHTML='USD/VND <b>'+fmt(fx.rate,0)+'</b> · tỷ giá tham chiếu';if(market)render();}catch(e){fx=null;$("fxstatus").textContent=e?.name==="AbortError"?"Tỷ giá USD/VND quá thời gian chờ.":"Tỷ giá USD/VND chưa tải được.";if(market)render();}})();
  await Promise.allSettled([radarTask,fxTask]);
 }
-let chartZoom=1,chartBaseBars=90,chartPanOffset=0,chartVisibleBars=90,tvChart=null,tvChartResize=null;const intradayCache={};
+let chartZoom=1,chartBaseBars=90,chartPanOffset=0,chartVisibleBars=90,tvChart=null,tvChartResize=null,tvProfileOverlayCleanup=null,chartLastSymbol=null,chartLastTf=null;const intradayCache={};
 function detectClassicPatterns(rows){const n=rows.length;if(n<35)return [];const highs=rows.map(x=>x.high),lows=rows.map(x=>x.low),vols=rows.map(x=>Number(x.volume)||0),last=rows[n-1].close;const piv=(a,type)=>{const out=[];for(let i=2;i<a.length-2;i++){const v=a[i],ok=type==="H"?v>=a[i-1]&&v>a[i-2]&&v>=a[i+1]&&v>a[i+2]:v<=a[i-1]&&v<a[i-2]&&v<=a[i+1]&&v<a[i+2];if(ok)out.push({i,v});}return out;};const H=piv(highs,"H"),L=piv(lows,"L"),out=[],near=(a,b,p=.035)=>Math.abs(a-b)/Math.max(Math.abs(a),Math.abs(b))<=p,volAvg=(a,b)=>{const x=vols.slice(a,b+1);return x.length?x.reduce((s,v)=>s+v,0)/x.length:0;},add=(name,state,detail)=>out.push({name,state,detail}),recentL=L.filter(x=>x.i>=n-65),recentH=H.filter(x=>x.i>=n-65);
 if(recentL.length>=2){const a=recentL.at(-2),b=recentL.at(-1);if(b.i-a.i>=7&&near(a.v,b.v)){const neck=Math.max(...highs.slice(a.i,b.i+1));add("Hai đáy",last>neck?"Đã vượt neckline":last>Math.min(a.v,b.v)*1.015?"Đang hình thành":"Chưa xác nhận","Hai vùng đáy gần nhau; neckline "+neck.toFixed(3)+".");}}
 if(recentH.length>=2){const a=recentH.at(-2),b=recentH.at(-1);if(b.i-a.i>=7&&near(a.v,b.v)){const neck=Math.min(...lows.slice(a.i,b.i+1));add("Hai đỉnh",last<neck?"Đã thủng neckline":last<a.v*.985?"Đang hình thành":"Chưa xác nhận","Hai vùng đỉnh gần nhau; neckline "+neck.toFixed(3)+".");}}
@@ -657,7 +658,7 @@ function obvSeries(closes,vols){let v=0;return closes.map((c,i)=>{if(i&&c>closes
 function cciSeries(highs,lows,closes,p=20){const t=closes.map((c,i)=>(highs[i]+lows[i]+c)/3);return t.map((v,i)=>{if(i<p-1)return null;const a=t.slice(i-p+1,i+1),m=a.reduce((x,y)=>x+y,0)/p,d=a.reduce((x,y)=>x+Math.abs(y-m),0)/p;return d?(v-m)/(.015*d):0;});}
 function adxSeries(highs,lows,closes,p=14){const n=closes.length,tr=[],pd=[],md=[];for(let i=0;i<n;i++){if(!i){tr.push(highs[i]-lows[i]);pd.push(0);md.push(0);continue;}const up=highs[i]-highs[i-1],dn=lows[i-1]-lows[i];pd.push(up>dn&&up>0?up:0);md.push(dn>up&&dn>0?dn:0);tr.push(Math.max(highs[i]-lows[i],Math.abs(highs[i]-closes[i-1]),Math.abs(lows[i]-closes[i-1])));}const dx=Array(n).fill(null);let st=tr.slice(1,p+1).reduce((a,b)=>a+b,0),sp=pd.slice(1,p+1).reduce((a,b)=>a+b,0),sm=md.slice(1,p+1).reduce((a,b)=>a+b,0);for(let i=p;i<n;i++){if(i>p){st+=tr[i]-st/p;sp+=pd[i]-sp/p;sm+=md[i]-sm/p;}const a=st?100*sp/st:0,b=st?100*sm/st:0;dx[i]=a+b?100*Math.abs(a-b)/(a+b):0;}const out=Array(n).fill(null);if(n>=2*p){let v=dx.slice(p,2*p).reduce((a,b)=>a+(b||0),0)/p;out[2*p-1]=v;for(let i=2*p;i<n;i++){v=(v*(p-1)+dx[i])/p;out[i]=v;}}return out;}
 function mfiSeries(highs,lows,closes,volumes,p=14){const tp=closes.map((c,i)=>(highs[i]+lows[i]+c)/3),pos=Array(tp.length).fill(0),neg=Array(tp.length).fill(0);for(let i=1;i<tp.length;i++){const flow=tp[i]*(Number(volumes[i])||0);if(tp[i]>tp[i-1])pos[i]=flow;else if(tp[i]<tp[i-1])neg[i]=flow;}return tp.map((_,i)=>{if(i<p)return null;const a=pos.slice(i-p+1,i+1).reduce((x,y)=>x+y,0),b=neg.slice(i-p+1,i+1).reduce((x,y)=>x+y,0);return b===0?100:100-100/(1+a/b);});}
-function vwapSeries(rows){let pv=0,vol=0;return rows.map(r=>{const v=Number(r.volume)||0;if(v<=0)return null;pv+=(r.high+r.low+r.close)/3*v;vol+=v;return pv/vol;});}
+function vwapSeries(rows){return window.CommodityChartEngine.sessionVwap(rows);}
 function rsiSeries(values,period=14){const out=Array(values.length).fill(null);if(values.length<=period)return out;let g=0,l=0;for(let i=1;i<=period;i++){const d=values[i]-values[i-1];g+=Math.max(d,0);l+=Math.max(-d,0);}g/=period;l/=period;out[period]=l===0?100:100-100/(1+g/l);for(let i=period+1;i<values.length;i++){const d=values[i]-values[i-1];g=(g*(period-1)+Math.max(d,0))/period;l=(l*(period-1)+Math.max(-d,0))/period;out[i]=l===0?100:100-100/(1+g/l);}return out;}
 function aggregateHistory(history,tf){
  if(tf==="1D")return history;
@@ -665,8 +666,55 @@ function aggregateHistory(history,tf){
  const out=[];for(const r of history){const key=bucket(r),last=out[out.length-1];if(!last||last.key!==key)out.push({key,date:r.date,open:r.open,high:r.high,low:r.low,close:r.close,volume:r.volume||0});else{last.high=Math.max(last.high,r.high);last.low=Math.min(last.low,r.low);last.close=r.close;last.volume+=r.volume||0;last.date=r.date;}}
  return out;
 }
+function drawChartVisualOverlays(chart,host,profile,cloudA,cloudB){
+ if(!profile?.bins?.length&&!cloudA?.length&&!cloudB?.length)return ()=>{};
+ host.style.position="relative";
+ const canvas=document.createElement("canvas");
+ canvas.setAttribute("aria-hidden","true");
+ Object.assign(canvas.style,{position:"absolute",inset:"0",width:"100%",height:"100%",pointerEvents:"none",zIndex:"3"});
+ host.appendChild(canvas);
+ const ctx=canvas.getContext("2d");
+ let raf=0;
+ const draw=()=>{
+  raf=0;const dpr=window.devicePixelRatio||1,w=host.clientWidth,h=host.clientHeight;
+  if(!w||!h)return;
+  canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+  const scale=chart.priceScale("right"),plotRight=Math.min(w-66,chart.timeScale().width?.()||w-66);
+  if(cloudA?.length&&cloudB?.length){
+   const byTime=new Map(cloudB.map(p=>[p.time,p.value])),points=cloudA.filter(p=>byTime.has(p.time));
+   for(let i=1;i<points.length;i++){
+    const a0=points[i-1],a1=points[i],b0={time:a0.time,value:byTime.get(a0.time)},b1={time:a1.time,value:byTime.get(a1.time)};
+    const x0=chart.timeScale().timeToCoordinate(a0.time),x1=chart.timeScale().timeToCoordinate(a1.time),ya0=scale.priceToCoordinate(a0.value),ya1=scale.priceToCoordinate(a1.value),yb0=scale.priceToCoordinate(b0.value),yb1=scale.priceToCoordinate(b1.value);
+    if([x0,x1,ya0,ya1,yb0,yb1].some(v=>v==null||!Number.isFinite(v)))continue;
+    ctx.beginPath();ctx.moveTo(x0,ya0);ctx.lineTo(x1,ya1);ctx.lineTo(x1,yb1);ctx.lineTo(x0,yb0);ctx.closePath();
+    ctx.fillStyle=((a0.value+a1.value)>(b0.value+b1.value))?"rgba(21,151,101,.10)":"rgba(217,75,75,.10)";ctx.fill();
+   }
+  }
+  if(profile?.bins?.length){
+   const maxWidth=Math.min(112,Math.max(48,plotRight*.22)),max=Math.max(1,...profile.bins.map(x=>x.volume));
+   for(const bin of profile.bins){
+    const y=scale.priceToCoordinate(bin.price);if(y==null||!Number.isFinite(y))continue;
+    const next=scale.priceToCoordinate(bin.price+(profile.bins[1]?.price-profile.bins[0]?.price||1));
+    const barH=Math.max(2,Math.min(14,Math.abs((next??(y-5))-y)*.82)),width=maxWidth*bin.volume/max;
+    const inValueArea=bin.price>=profile.valueAreaLow&&bin.price<=profile.valueAreaHigh;
+    ctx.fillStyle=Math.abs(bin.price-profile.poc)<1e-9?"rgba(217,148,45,.58)":inValueArea?"rgba(66,133,180,.30)":"rgba(148,163,184,.20)";
+    ctx.fillRect(Math.max(0,plotRight-width),y-barH/2,width,barH);
+   }
+   const py=scale.priceToCoordinate(profile.poc);
+   if(py!=null){ctx.strokeStyle="rgba(190,112,22,.95)";ctx.lineWidth=1.2;ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(Math.max(0,plotRight-maxWidth),py);ctx.lineTo(plotRight,py);ctx.stroke();ctx.setLineDash([]);}
+  }
+ };
+ const schedule=()=>{if(!raf)raf=requestAnimationFrame(draw);};
+ const ts=chart.timeScale();ts.subscribeVisibleLogicalRangeChange(schedule);
+ host.addEventListener("pointerup",schedule);host.addEventListener("pointermove",schedule,{passive:true});host.addEventListener("wheel",schedule,{passive:true});host.addEventListener("touchend",schedule,{passive:true});
+ const ro=typeof ResizeObserver!=="undefined"?new ResizeObserver(schedule):null;ro?.observe(host);
+ schedule();
+ return ()=>{if(raf)cancelAnimationFrame(raf);ts.unsubscribeVisibleLogicalRangeChange(schedule);host.removeEventListener("pointerup",schedule);host.removeEventListener("pointermove",schedule);host.removeEventListener("wheel",schedule);host.removeEventListener("touchend",schedule);ro?.disconnect();canvas.remove();};
+}
 function drawTradingViewChart(rows,sourceNote,tf){
  const host=$("chart");if(!window.LightweightCharts){$("chartnote").textContent="Thư viện biểu đồ chưa tải được. Kiểm tra kết nối mạng rồi tải lại.";return;}
+ const keepRange=tvChart&&chartLastSymbol===selected&&chartLastTf===tf?tvChart.timeScale().getVisibleLogicalRange():null;
+ if(tvProfileOverlayCleanup){tvProfileOverlayCleanup();tvProfileOverlayCleanup=null;}
  if(tvChart){try{tvChart.remove();}catch(e){}tvChart=null;}
  const L=window.LightweightCharts;
  const parseCandleTime=(r)=>{
@@ -705,22 +753,28 @@ function drawTradingViewChart(rows,sourceNote,tf){
  if(visible("ema50"))line("EMA 50",emaSeries(closes,50),"#e09a32",2);
  if(visible("ema200"))line("EMA 200",emaSeries(closes,200),"#8b65ad",2);
  if(visible("bb20")){const b=bollinger(closes);line("BB Upper",b.map(x=>x?.upper),"#9aa5b1",1);line("BB Mid",b.map(x=>x?.mid),"#b0bac5",1);line("BB Lower",b.map(x=>x?.lower),"#9aa5b1",1);}
- if(visible("ichimoku")){line("Tenkan",midpoint(highs,lows,9),"#d34c65",1);line("Kijun",midpoint(highs,lows,26),"#2769b1",1);line("Senkou B",midpoint(highs,lows,52),"#9a6bb5",1);}
- if(visible("vwap"))line("VWAP",vwapSeries(valid),"#16a6a0",2);
- if(visible("vp24")){const bins=24,lo=Math.min(...lows),hi=Math.max(...highs),step=(hi-lo||1)/bins,acc=Array(bins).fill(0);valid.forEach(r=>{const k=Math.max(0,Math.min(bins-1,Math.floor(((r.high+r.low+r.close)/3-lo)/step)));acc[k]+=r.volume;});const peak=Math.max(1,...acc),levels=acc.map((v,i)=>({price:lo+(i+.5)*step,volume:v/peak}));const vp=chart.addSeries(L.LineSeries,{title:"Volume Profile (ước lượng)",color:"#94a3b8",lineWidth:1,priceLineVisible:false,lastValueVisible:false},0);vp.setData(levels.map((v,i)=>({time:times[Math.min(times.length-1,Math.floor(i*(times.length-1)/(bins-1)))],value:v.price}))); }
+ const indicatorWarnings=[];let ichimokuData=null;
+ if(visible("ichimoku")){ichimokuData=window.CommodityChartEngine.ichimoku(valid,26);const tenkan=chart.addSeries(L.LineSeries,{title:"Tenkan 9",color:"#d34c65",lineWidth:1,priceLineVisible:false},0);tenkan.setData(ichimokuData.tenkan);const kijun=chart.addSeries(L.LineSeries,{title:"Kijun 26",color:"#2769b1",lineWidth:1,priceLineVisible:false},0);kijun.setData(ichimokuData.kijun);const spanA=chart.addSeries(L.LineSeries,{title:"Senkou A · +26",color:"#159765",lineWidth:1,priceLineVisible:false,lastValueVisible:false},0);spanA.setData(ichimokuData.senkouA);const spanB=chart.addSeries(L.LineSeries,{title:"Senkou B · +26",color:"#d94b4b",lineWidth:1,priceLineVisible:false,lastValueVisible:false},0);spanB.setData(ichimokuData.senkouB);const chikou=chart.addSeries(L.LineSeries,{title:"Chikou · −26",color:"#8b65ad",lineWidth:1,priceLineVisible:false,lastValueVisible:false},0);chikou.setData(ichimokuData.chikou);}
+ const isIntraday=["4h","1h","15m","5m","1m"].includes(tf);
+ if(visible("vwap")){if(isIntraday)line("Session VWAP · UTC day",vwapSeries(valid),"#16a6a0",2);else indicatorWarnings.push("VWAP chỉ hiển thị trên khung intraday; khung ngày không có dữ liệu phiên để tính.");}
+ let volumeProfile=null;if(visible("vp24")){volumeProfile=window.CommodityChartEngine.buildVolumeProfile(valid,36,.70);indicatorWarnings.push("Volume Profile 36 bins · phân bổ đều volume trong biên độ High–Low mỗi nến (ước lượng OHLC), không phải dữ liệu tick.");}
  const volume=chart.addSeries(L.HistogramSeries,{title:"Volume",priceFormat:{type:"volume"},priceScaleId:"volume",lastValueVisible:false,priceLineVisible:false},1);volume.priceScale().applyOptions({scaleMargins:{top:.12,bottom:.02}});volume.setData(valid.map(r=>({time:r.time,value:r.volume,color:r.close>=r.open?"#15976566":"#d94b4b66"})));
  if(visible("rsi14")){const rv=rsiSeries(closes);line("RSI 14",rv,"#8058ad",2,2);}
  if(visible("macd")){const m=macdSeries(closes);const mh=chart.addSeries(L.HistogramSeries,{title:"MACD Histogram",priceLineVisible:false,lastValueVisible:false},3);mh.setData(m.hist.map((v,i)=>({time:times[i],value:v,color:v>=0?"#15976588":"#d94b4b88"})));line("MACD",m.line,"#287fba",1.5,3);line("Signal",m.signal,"#e09a32",1.5,3);}
  const extra=[["obv",()=>obvSeries(closes,vols),"OBV","#287fba"],["atr14",()=>atrSeries(highs,lows,closes),"ATR 14","#d28b32"],["cci20",()=>cciSeries(highs,lows,closes),"CCI 20","#8058ad"],["adx14",()=>adxSeries(highs,lows,closes),"ADX 14","#159765"],["mfi14",()=>mfiSeries(highs,lows,closes,vols),"MFI 14","#16a6a0"]];
  let pane=4;for(const [id,fn,name,color] of extra){if(visible(id)){line(name,fn(),color,1.5,pane);pane++;}}
  chart.timeScale().fitContent();
- const range=$("range").value,days=range==="all"?valid.length:Number(range),bars=Math.min(valid.length,Math.max(12,Math.ceil(days/(tf==="1D"?1:tf==="1W"?5:22))));chart.timeScale().setVisibleLogicalRange({from:Math.max(0,valid.length-bars),to:valid.length+2});
+ const range=$("range").value,days=range==="all"?valid.length:Number(range),bars=Math.min(valid.length,Math.max(12,Math.ceil(days/(tf==="1D"?1:tf==="1W"?5:22))));
+ if(keepRange){try{chart.timeScale().setVisibleLogicalRange(keepRange);}catch(e){chart.timeScale().setVisibleLogicalRange({from:Math.max(0,valid.length-bars),to:valid.length+28});}}
+ else chart.timeScale().setVisibleLogicalRange({from:Math.max(0,valid.length-bars),to:valid.length+28});
+ chartLastSymbol=selected;chartLastTf=tf;
+ if(volumeProfile||ichimokuData)tvProfileOverlayCleanup=drawChartVisualOverlays(chart,host,volumeProfile,ichimokuData?.senkouA,ichimokuData?.senkouB);
  if(tvChartResize)window.removeEventListener("resize",tvChartResize);tvChartResize=()=>{if(tvChart)tvChart.applyOptions({width:host.clientWidth||600});};window.addEventListener("resize",tvChartResize);
  updateTechnicalSignals(closes,highs,lows);renderClassicPatterns(valid.map(r=>({...r,date:new Date(r.time*1000).toISOString().slice(0,10)})));
  const firstDate=new Date(valid[0].time*1000).toISOString().slice(0,10),lastDate=new Date(valid.at(-1).time*1000).toISOString().slice(0,10);
  let ageDays=0;if(tf==="1D"||tf==="1W"||tf==="1M"){const end=new Date(lastDate+"T00:00:00Z"),now=new Date();now.setUTCHours(0,0,0,0);for(let d=new Date(end);d<now;d.setUTCDate(d.getUTCDate()+1)){const wd=d.getUTCDay();if(wd!==0&&wd!==6)ageDays++;}}
  const lastDow=new Date(lastDate+"T00:00:00Z").getUTCDay(),dateFlag=(tf==="1D"&&(lastDow===0||lastDow===6)?" · CẢNH BÁO: nến 1D rơi vào cuối tuần, cần đối chiếu nguồn":ageDays>=3?" · CẢNH BÁO: dữ liệu cách "+ageDays+" ngày giao dịch":" · dữ liệu mới nhất cách "+ageDays+" ngày giao dịch");
- $("chartnote").textContent=valid.length+" nến "+tf+" · "+firstDate+" → "+lastDate+dateFlag+(sourceNote||" · OHLC cuối ngày")+" · TradingView Lightweight Charts · kéo để di chuyển, chụm để zoom.";
+ $("chartnote").textContent=valid.length+" nến "+tf+" · "+firstDate+" → "+lastDate+dateFlag+(sourceNote||" · OHLC cuối ngày")+" · TradingView Lightweight Charts · kéo để di chuyển, chụm để zoom."+(indicatorWarnings.length?" · "+indicatorWarnings.join(" "):"");
 }
 async function drawChart(){
  if(!selected||!market)return;
@@ -789,7 +843,7 @@ $("list").addEventListener("click",e=>{const b=e.target.closest("[data-symbol]")
 setInterval(()=>{if(document.visibilityState==="visible"&&!isLoadingMarket)load();},15*60*1000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&!isLoadingMarket&&Date.now()-lastAutoRefresh>15*60*1000)load();});
 $("categories").addEventListener("click",e=>{const b=e.target.closest("[data-cat]");if(!b)return;activeCat=b.dataset.cat;document.querySelectorAll("[data-cat]").forEach(x=>x.classList.toggle("active",x===b));render();});
-$("search").addEventListener("input",render);$("refresh").addEventListener("click",load);$("range").addEventListener("change",()=>{chartZoom=1;chartPanOffset=0;drawChart();});$("interval").addEventListener("change",()=>{chartZoom=1;chartPanOffset=0;drawChart();});indicatorIds.forEach(id=>$(id).addEventListener("change",()=>{saveIndicatorPrefs();drawChart();}));
+$("search").addEventListener("input",render);$("refresh").addEventListener("click",load);$("range").addEventListener("change",()=>{chartZoom=1;chartPanOffset=0;chartLastTf=null;drawChart();});$("interval").addEventListener("change",()=>{chartZoom=1;chartPanOffset=0;chartLastTf=null;drawChart();});indicatorIds.forEach(id=>$(id).addEventListener("change",()=>{saveIndicatorPrefs();drawChart();}));
 ["rsiLow","rsiHigh"].forEach(id=>$(id).addEventListener("change",drawChart));$("signalAlerts").addEventListener("change",()=>{if(selected){try{localStorage.setItem("commodity-alert-enabled-"+selected,$("signalAlerts").checked?"1":"0");}catch(e){}}drawChart();});
 $("indicatorMode").addEventListener("change",()=>{const mode=$("indicatorMode").value,p={basic:["ma10","ma50","ma100","ma200","ema21","rsi14","macd"],advanced:["ma10","ma20","ma50","ma100","ma200","ema9","ema21","ema50","ema200","bb20","ichimoku","rsi14","macd","vwap"],pro:["ma10","ma20","ma50","ma100","ma200","ema9","ema21","ema50","ema200","bb20","ichimoku","rsi14","macd","vwap","obv","atr14","cci20","adx14","mfi14","vp24"]},ids=indicatorIds;ids.forEach(id=>$(id).checked=p[mode].includes(id));$("modeHint").textContent=mode==="basic"?"MA/EMA trên giá · Volume · MACD · RSI":mode==="advanced"?"Bollinger · Ichimoku · VWAP": "Toàn bộ chỉ báo miễn phí đang hỗ trợ";saveIndicatorPrefs();drawChart();});$("zoomin").addEventListener("click",()=>zoomChartAt(chartZoom*1.5));$("zoomout").addEventListener("click",()=>zoomChartAt(chartZoom/1.5));$("chartzoomin").addEventListener("click",()=>zoomChartAt(chartZoom*1.5));$("chartzoomout").addEventListener("click",()=>zoomChartAt(chartZoom/1.5));$("charthome").addEventListener("click",()=>$("homechart").click());$("fitchart").addEventListener("click",()=>{chartZoom=1;chartPanOffset=0;if(tvChart)tvChart.timeScale().fitContent();else drawChart();});$("homechart").addEventListener("click",()=>{selected=null;$("chartbox").classList.remove("show","fullscreen");$("list").scrollIntoView({behavior:"smooth",block:"start"});});$("closechart").addEventListener("click",()=>$("chartbox").classList.remove("show","fullscreen"));$("fullscreenchart").addEventListener("click",()=>{$("chartbox").classList.toggle("fullscreen");drawChart();});
 $("back").addEventListener("click",()=>{if($("chartbox").classList.contains("show")){$("homechart").click();return;}window.scrollTo({top:0,behavior:"smooth"});});
