@@ -202,10 +202,30 @@ const radarMassiveMap=[
 ];
 function renderMassiveCoverage(products){
  const found=new Map((products||[]).map(p=>[String(p.product_code||"").toUpperCase(),p]));
- const rows=radarMassiveMap.map(([symbol,code,venue,match])=>{const a=assets[symbol]||{},p=found.get(code);let status="";if(match==="outside")status="outside";else if(match==="cross")status="cross";else if(match==="verify")status="verify";else status=p?"found":"missing";return {symbol,code,venue,match,status,name:a.name||symbol,p};});
- const counts={found:rows.filter(x=>x.status==="found").length,outside:rows.filter(x=>x.status==="outside").length,cross:rows.filter(x=>x.status==="cross").length,verify:rows.filter(x=>x.status==="verify").length,missing:rows.filter(x=>x.status==="missing").length};
- const html=(items)=>items.map(x=>{const label={found:"Có trong catalog",outside:"ICE · ngoài phạm vi",cross:"Khác venue · cần xác minh",verify:"Mã mới · cần xác minh",missing:"Chưa thấy trong catalog"}[x.status];const color={found:"#16804b",outside:"#a66a10",cross:"#a66a10",verify:"#a66a10",missing:"#a66a10"}[x.status];return '<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #edf0f2"><span><b>'+x.name+'</b> <small>('+x.symbol+')</small><br><small>Radar: '+x.venue+' · Massive candidate: '+x.code+'</small>'+(x.p&&x.p.trading_venue?'<br><small>Venue trả về: '+x.p.trading_venue+'</small>':'')+'</span><span style="text-align:right;white-space:nowrap"><b style="color:'+color+'">'+label+'</b></span></div>';}).join("");
- $("massiveCoverage").innerHTML='<b>ĐỐI CHIẾU 25 MẶT HÀNG RADAR</b><br><span style="color:#16804b">Catalog trực tiếp: '+counts.found+'</span> · Ngoài phạm vi ICE: '+counts.outside+' · Khác venue: '+counts.cross+' · Cần xác minh mã: '+counts.verify+' · Chưa thấy: '+counts.missing+'<p style="margin:7px 0;color:#68717a">Massive Futures chỉ bao phủ CME, CBOT, NYMEX và COMEX. Mã Brent BZ bên Massive là NYMEX, không tự xem là cùng chuỗi ICE BZ=F. Gỗ LBR là mã CME hiện hành; cần xác minh quan hệ với chuỗi Yahoo LBS=F. Các trạng thái chỉ đối chiếu catalog, chưa xác nhận hợp đồng đang hoạt động hoặc OHLC.</p><details><summary>Chi tiết 25 mặt hàng</summary>'+html(rows)+'</details>';
+ const rows=radarMassiveMap.map(([symbol,code,venue,match])=>{
+  const a=assets[symbol]||{},p=found.get(code);
+  let status="unverified";
+  if(Array.isArray(products)){
+   if(p){
+    const actual=String(p.trading_venue||"").toUpperCase();
+    const expected={CME:"XCME",CBOT:"XCBT",NYMEX:"XNYM",COMEX:"XCEC"}[venue];
+    if(match==="cross")status="cross";
+    else if(match==="verify")status="mapping";
+    else if(actual&&expected&&actual!==expected)status="venue";
+    else status="found";
+   }else if(match==="outside")status="outside";
+   else if(match==="cross")status="cross";
+   else if(match==="verify")status="mapping";
+   else status="missing";
+  }
+  return {symbol,code,venue,match,status,name:a.name||symbol,p};
+ });
+ const counts={found:rows.filter(x=>x.status==="found").length,outside:rows.filter(x=>x.status==="outside").length,cross:rows.filter(x=>x.status==="cross").length,mapping:rows.filter(x=>x.status==="mapping").length,venue:rows.filter(x=>x.status==="venue").length,missing:rows.filter(x=>x.status==="missing").length,unverified:rows.filter(x=>x.status==="unverified").length};
+ const labels={found:"Có trong catalog · venue khớp",outside:"Không có trong phạm vi CME Group · ICE",cross:"Mã cùng tên nhưng khác benchmark/venue",mapping:"Có thể có mã ứng viên · cần xác minh ánh xạ",venue:"Có code nhưng venue không khớp",missing:"Không thấy product code trong catalog",unverified:"Chưa xác minh · cần API key"};
+ const colors={found:"#16804b",outside:"#a66a10",cross:"#a66a10",mapping:"#a66a10",venue:"#a66a10",missing:"#a66a10",unverified:"#68717a"};
+ const html=rows.map(x=>'<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #edf0f2"><span><b>'+x.name+'</b> <small>('+x.symbol+')</small><br><small>Radar: '+x.venue+' · candidate: '+x.code+'</small>'+(x.p&&x.p.trading_venue?'<br><small>Venue API: '+x.p.trading_venue+'</small>':'')+(x.p&&x.p.name?'<br><small>'+x.p.name+'</small>':'')+'</span><span style="text-align:right;max-width:48%;font-size:11px;color:'+colors[x.status]+'"><b>'+labels[x.status]+'</b></span></div>').join("");
+ const checked=Array.isArray(products);
+ $("massiveCoverage").innerHTML='<b>ĐỐI CHIẾU 25 MẶT HÀNG RADAR</b><br>'+(checked?'<span style="color:#16804b">Venue khớp: '+counts.found+'</span> · Ngoài phạm vi: '+counts.outside+' · Khác benchmark/venue: '+(counts.cross+counts.venue)+' · Ánh xạ cần xác minh: '+counts.mapping+' · Không thấy: '+counts.missing:'<b style="color:#68717a">Chưa xác minh cả 25 mã</b>')+'<p style="margin:7px 0;color:#68717a">Chỉ đánh dấu có trong catalog khi API trả product code. Mã Yahoo BZ=F không được mặc định đồng nhất với BZ NYMEX; LBS=F và LBR cũng cần xác minh ánh xạ hợp đồng. ICE không thuộc phạm vi dữ liệu Futures của Massive.</p><details><summary>Chi tiết từng mặt hàng (25)</summary>'+html+'</details>';
 }
 async function fetchMassiveJson(url){
  let lastError;
@@ -224,12 +244,18 @@ async function fetchMassiveJson(url){
  throw lastError||new Error("Không đọc được Massive.");
 }
 async function loadMassiveProducts(){
- const help=$("massiveHelp"),button=$("massiveProducts"),select=$("massiveProduct");button.disabled=true;help.textContent="Đang kiểm tra danh mục Massive…";
- try{const d=await fetchMassiveJson("/api/massive?action=products");if(d.status==="AUTH_REQUIRED"){help.textContent="API đã phản hồi, nhưng chưa có MASSIVE_API_KEY trong Vercel Preview. Cần cấu hình khóa trước khi tải catalog.";return;}
- renderMassiveCoverage(d.products||[]);select.replaceChildren();const empty=document.createElement("option");empty.value="";empty.textContent="Chọn mã sản phẩm";select.append(empty);
- (d.products||[]).forEach(p=>{const code=String(p.product_code||"").trim();if(!code)return;const o=document.createElement("option");o.value=code;o.textContent=[code,p.name||"",p.trading_venue||""].filter(Boolean).join(" · ");select.append(o);});
- $("massiveDetail").textContent="Massive trả về "+(d.products||[]).length+" sản phẩm. Danh mục này không đại diện đủ 25 mặt hàng của Radar.";help.textContent="Đã đọc danh mục sản phẩm. Chọn product code để tải các hợp đồng tháng.";
- }catch(e){help.textContent="Kết nối Massive tạm thời thất bại: "+String(e.message||e);}finally{button.disabled=false;}
+ const help=$("massiveHelp"),button=$("massiveProducts"),select=$("massiveProduct");button.disabled=true;help.textContent="Đang đối chiếu catalog API cho 25 mặt hàng…";
+ try{
+  const codes=[...new Set(radarMassiveMap.map(x=>x[1]))].join(",");
+  const d=await fetchMassiveJson("/api/massive?action=coverage&codes="+encodeURIComponent(codes));
+  if(d.status==="AUTH_REQUIRED"){renderMassiveCoverage(null);help.textContent="Chưa xác minh: thiếu MASSIVE_API_KEY trong Vercel Preview. Không suy luận mã có/không có từ tên sàn.";return;}
+  renderMassiveCoverage(d.products||[]);
+  select.replaceChildren();const empty=document.createElement("option");empty.value="";empty.textContent="Chọn mã sản phẩm";select.append(empty);
+  (d.products||[]).forEach(p=>{const code=String(p.product_code||"").trim();if(!code)return;const o=document.createElement("option");o.value=code;o.textContent=[code,p.name||"",p.trading_venue||""].filter(Boolean).join(" · ");select.append(o);});
+  $("massiveDetail").textContent="API catalog kiểm tra "+d.requestedCodes.length+" mã · tìm thấy "+d.matchedCodes.length+" product code. Chưa xác nhận hợp đồng đang hoạt động hoặc OHLC.";
+  help.textContent="Đã đối chiếu catalog trực tiếp lúc "+new Date(d.checkedAt).toLocaleString("vi-VN")+". Chọn product code để tải hợp đồng tháng.";
+ }catch(e){renderMassiveCoverage(null);help.textContent="Không xác minh được catalog: "+String(e.message||e);}
+ finally{button.disabled=false;}
 }
 async function loadMassiveContracts(){
  const product=$("massiveProduct").value;if(!product)return;const button=$("massiveContracts"),help=$("massiveHelp");button.disabled=true;help.textContent="Đang tải hợp đồng "+product+"…";
