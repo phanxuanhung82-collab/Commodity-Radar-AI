@@ -3,25 +3,26 @@
  function sessionVwap(rows){
   const cumulative=new Map();
   return rows.map(row=>{
-   const date=new Date(Number(row.time)*1000).toISOString().slice(0,10);
-   const volume=Math.max(0,Number(row.volume)||0);
-   if(!volume)return null;
+   const time=Number(row.time),high=Number(row.high),low=Number(row.low),close=Number(row.close),volume=Number(row.volume);
+   if(!Number.isFinite(time)||time<=0||![high,low,close,volume].every(Number.isFinite)||high<low||volume<=0)return null;
+   const date=new Date(time*1000).toISOString().slice(0,10);
    const state=cumulative.get(date)||{pv:0,volume:0};
-   const typical=(Number(row.high)+Number(row.low)+Number(row.close))/3;
+   const typical=(high+low+close)/3;
    state.pv+=typical*volume;state.volume+=volume;cumulative.set(date,state);
    return state.pv/state.volume;
   });
  }
  function buildVolumeProfile(rows,bins=36,valueArea=.70){
+  const count=Math.max(1,Math.min(500,Math.floor(Number(bins)||36)));
+  const area=Number.isFinite(Number(valueArea))?Math.max(.5,Math.min(.95,Number(valueArea))):.70;
   const valid=rows.filter(r=>[r.high,r.low,r.close,r.volume].every(v=>Number.isFinite(Number(v)))&&Number(r.high)>=Number(r.low)&&Number(r.volume)>0);
   if(!valid.length)return {bins:[],poc:null,valueAreaLow:null,valueAreaHigh:null,totalVolume:0};
   const low=Math.min(...valid.map(r=>Number(r.low))),high=Math.max(...valid.map(r=>Number(r.high)));
-  const step=(high-low)/Math.max(1,bins);
-  const count=Math.max(1,Math.floor(bins));
-  const levels=Array.from({length:count},(_,i)=>({price:low+(i+.5)*(step||1),volume:0}));
+  const flat=high===low,step=flat?0:(high-low)/count;
+  const levels=Array.from({length:count},(_,i)=>({price:flat?low:low+(i+.5)*step,volume:0}));
   for(const row of valid){
    const lo=Number(row.low),hi=Number(row.high),vol=Number(row.volume);
-   if(hi===lo){const idx=Math.max(0,Math.min(count-1,Math.floor((lo-low)/(step||1))));levels[idx].volume+=vol;continue;}
+   if(flat||hi===lo){const idx=flat?Math.floor(count/2):Math.max(0,Math.min(count-1,Math.floor((lo-low)/step)));levels[idx].volume+=vol;continue;}
    const width=hi-lo;
    for(let i=0;i<count;i++){
     const binLow=low+i*step,binHigh=i===count-1?high:binLow+step;
@@ -29,14 +30,14 @@
     if(overlap>0)levels[i].volume+=vol*overlap/width;
    }
   }
-  const totalVolume=levels.reduce((s,x)=>s+x.volume,0);
-  let pocIndex=levels.reduce((best,x,i)=>x.volume>levels[best].volume?i:best,0);
-  let left=pocIndex,right=pocIndex,covered=levels[pocIndex].volume,target=totalVolume*Math.max(.5,Math.min(.95,valueArea));
+  const totalVolume=levels.reduce((sum,x)=>sum+x.volume,0);
+  const pocIndex=levels.reduce((best,x,i)=>x.volume>levels[best].volume?i:best,0);
+  let left=pocIndex,right=pocIndex,covered=levels[pocIndex].volume,target=totalVolume*area;
   while(covered<target&&(left>0||right<count-1)){
    const lv=left>0?levels[left-1].volume:-1,rv=right<count-1?levels[right+1].volume:-1;
    if(rv>lv){right++;covered+=levels[right].volume;}else if(left>0){left--;covered+=levels[left].volume;}else{right++;covered+=levels[right].volume;}
   }
-  return {bins:levels,poc:levels[pocIndex].price,pocIndex,valueAreaLow:levels[left].price-step/2,valueAreaHigh:levels[right].price+step/2,totalVolume};
+  return {bins:levels,poc:levels[pocIndex].price,pocIndex,valueAreaLow:flat?low:levels[left].price-step/2,valueAreaHigh:flat?high:levels[right].price+step/2,totalVolume};
  }
  function ichimoku(rows,displacement=26){
   const highs=rows.map(r=>Number(r.high)),lows=rows.map(r=>Number(r.low)),closes=rows.map(r=>Number(r.close)),times=rows.map(r=>Number(r.time));
