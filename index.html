@@ -31,6 +31,7 @@
   <button id="massiveHistory" type="button" style="border:1px solid #d5dbe1;border-radius:8px;background:#fff;padding:9px 12px;font:inherit" disabled>Tải OHLC</button>
  </div>
  <div id="massiveDetail" style="margin-top:8px;font-size:12px;color:#68717a">Chưa kiểm tra Massive.</div>
+ <div id="massiveCoverage" style="margin-top:10px;font-size:12px;line-height:1.6;color:#59636e">Đối chiếu độ phủ 25 mặt hàng sẽ hiển thị sau khi tải danh mục Massive.</div>
 </section>
 <section class="highlight"><h2>✦ ĐIỂM NHẤN</h2><p id="movers">Đang tổng hợp biến động hàng hóa…</p><p id="highlow">—</p></section>
 <div id="list"></div>
@@ -182,10 +183,24 @@ async function loadFireAntHistory(){
 $("fireantLoad").addEventListener("click",loadFireAntCatalog);
 $("fireantSelect").addEventListener("change",()=>{$("fireantHistory").disabled=!$("fireantSelect").value;});
 $("fireantHistory").addEventListener("click",loadFireAntHistory);
+const radarMassiveMap=[
+ ["GC=F","GC"],["SI=F","SI"],["PL=F","PL"],["PA=F","PA"],["HG=F","HG"],
+ ["CL=F","CL"],["BZ=F","BZ"],["NG=F","NG"],["RB=F","RB"],["HO=F","HO"],
+ ["ZC=F","ZC"],["ZW=F","ZW"],["ZS=F","ZS"],["KC=F","KC"],["SB=F","SB"],
+ ["CC=F","CC"],["CT=F","CT"],["LE=F","LE"],["ZM=F","ZM"],["ZL=F","ZL"],
+ ["KE=F","KE"],["OJ=F","OJ"],["HE=F","HE"],["GF=F","GF"],["LBS=F","LB"]
+];
+function renderMassiveCoverage(products){
+ const found=new Map((products||[]).map(p=>[String(p.product_code||"").toUpperCase(),p]));
+ const rows=radarMassiveMap.map(([symbol,code])=>{const a=assets[symbol]||{},p=found.get(code);return {symbol,code,name:a.name||symbol,exchange:a.exchange||"—",p};});
+ const yes=rows.filter(x=>x.p),no=rows.filter(x=>!x.p);
+ const html=(items)=>items.map(x=>'<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #edf0f2"><span><b>'+x.name+'</b> <small>('+x.symbol+')</small><br><small>'+x.exchange+' · code '+x.code+'</small></span><span style="text-align:right;white-space:nowrap">'+(x.p?'<b style="color:#16804b">Có trong catalog</b>':'<b style="color:#a66a10">Chưa thấy</b>')+(x.p&&x.p.trading_venue?'<br><small>'+x.p.trading_venue+'</small>':'')+'</span></div>').join("");
+ $("massiveCoverage").innerHTML='<b>ĐỐI CHIẾU 25 MẶT HÀNG RADAR</b><br><span style="color:#16804b">Có mã sản phẩm trong catalog: '+yes.length+'/25</span> · <span style="color:#a66a10">Chưa thấy mã: '+no.length+'/25</span><p style="margin:7px 0;color:#68717a">Đây là phép đối chiếu product code với catalog API vừa tải, không khẳng định hợp đồng đang giao dịch hay lịch sử có sẵn. “Chưa thấy” cần kiểm tra lại mã/venue; không tự kết luận nguồn không hỗ trợ.</p><details><summary>Hiện các mã đã tìm thấy ('+yes.length+')</summary>'+html(yes)+'</details><details style="margin-top:6px"><summary>Hiện các mã chưa tìm thấy ('+no.length+')</summary>'+html(no)+'</details>';
+}
 async function loadMassiveProducts(){
  const help=$("massiveHelp"),button=$("massiveProducts"),select=$("massiveProduct");button.disabled=true;help.textContent="Đang kiểm tra danh mục Massive…";
  try{const r=await fetch("/api/massive?action=products",{cache:"no-store"}),d=await r.json();if(d.status==="AUTH_REQUIRED"){help.textContent="Chưa kết nối: thêm MASSIVE_API_KEY vào Vercel Preview. Không ảnh hưởng nguồn hiện tại.";return;}if(!r.ok||!d.ok)throw new Error(d.error||"Products unavailable");
- select.replaceChildren();const empty=document.createElement("option");empty.value="";empty.textContent="Chọn mã sản phẩm";select.append(empty);
+ renderMassiveCoverage(d.products||[]);select.replaceChildren();const empty=document.createElement("option");empty.value="";empty.textContent="Chọn mã sản phẩm";select.append(empty);
  (d.products||[]).forEach(p=>{const code=String(p.product_code||"").trim();if(!code)return;const o=document.createElement("option");o.value=code;o.textContent=[code,p.name||"",p.trading_venue||""].filter(Boolean).join(" · ");select.append(o);});
  $("massiveDetail").textContent="Massive trả về "+(d.products||[]).length+" sản phẩm. Danh mục này không đại diện đủ 25 mặt hàng của Radar.";help.textContent="Đã đọc danh mục sản phẩm. Chọn product code để tải các hợp đồng tháng.";
  }catch(e){help.textContent="Không đọc được Massive: "+String(e.message||e);}finally{button.disabled=false;}
