@@ -36,7 +36,7 @@ test("historical large moves do not block a normal latest bar", () => {
 });
 
 test("latest daily move above 20 percent requires review and blocks", () => {
-  const item = { ...base, latest: { ...base.latest, close: 125 } };
+  const item = { ...base, latest: { ...base.latest, high: 130, close: 125 } };
   const result = applyDataQualityGate(item, now);
   assert.equal(result.dataQualityGate.eligible, false);
   assert.ok(result.dataQualityGate.reasons.includes("LATEST_LARGE_MOVE_REVIEW_REQUIRED"));
