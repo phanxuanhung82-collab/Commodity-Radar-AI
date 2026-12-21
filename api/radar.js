@@ -11,17 +11,25 @@ function rsi(a,p=14){const out=Array(a.length).fill(null);if(a.length<=p)return 
 function atr(rows,p=14){const tr=rows.map((r,i)=>i?Math.max(r.high-r.low,Math.abs(r.high-rows[i-1].close),Math.abs(r.low-rows[i-1].close)):r.high-r.low);let a=null;return tr.map((x,i)=>{if(i<p-1)return null;if(i===p-1)a=tr.slice(0,p).reduce((s,v)=>s+v,0)/p;else a=(a*(p-1)+x)/p;return a;});}
 
 function applyDataQualityGate(item,now=new Date()){
- const latest=item.latest||null,age=latest?.date?Math.max(0,Math.floor((Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate())-Date.parse(latest.date+"T00:00:00Z"))/86400000)):null;
- const q=item.quality||{},reasons=[];
- if(!latest||![latest.open,latest.high,latest.low,latest.close].every(Number.isFinite))reasons.push("NO_VALID_LATEST_OHLC");
+ const latest=item.latest||null,previous=item.previous||null;
+ const parsedDate=latest?.date?Date.parse(latest.date+"T00:00:00Z"):NaN;
+ const age=Number.isFinite(parsedDate)?Math.max(0,Math.floor((Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate())-parsedDate)/86400000)):null;
+ const q=item.quality||{},reasons=[],warnings=[];
+ const validLatest=!!latest&&[latest.open,latest.high,latest.low,latest.close].every(v=>Number.isFinite(Number(v))&&Number(v)>0)&&Number(latest.high)>=Math.max(Number(latest.open),Number(latest.close),Number(latest.low))&&Number(latest.low)<=Math.min(Number(latest.open),Number(latest.close));
+ if(!validLatest)reasons.push("NO_VALID_LATEST_OHLC");
  if(age===null||age>7)reasons.push("STALE_OVER_7_DAYS");
- if((Number(item.rows)||0)<200)reasons.push("HISTORY_UNDER_200_BARS");
- if((Number(q.invalidOHLC)||0)>0)reasons.push("INVALID_OHLC_PRESENT");
- if((Number(q.duplicateDates)||0)>0)reasons.push("DUPLICATE_DATES_PRESENT");
- if((Number(q.largeDailyMove)||0)>0)reasons.push("LARGE_MOVE_REVIEW_REQUIRED");
+ const validBars=Number(item.rows)||0;
+ if(validBars<200)reasons.push("HISTORY_UNDER_200_VALID_BARS");
+ const latestMove=previous&&Number(previous.close)>0&&latest&&Number.isFinite(Number(latest.close))?Math.abs(Number(latest.close)/Number(previous.close)-1):null;
+ if(latestMove!==null&&latestMove>0.20)reasons.push("LATEST_LARGE_MOVE_REVIEW_REQUIRED");
+ if((Number(q.invalidOHLC)||0)>0)warnings.push("HISTORICAL_INVALID_OHLC_ROWS_EXCLUDED");
+ if((Number(q.duplicateDates)||0)>0)warnings.push("DUPLICATE_DATES_REMOVED_DURING_NORMALIZATION");
+ if((Number(q.largeDailyMove)||0)>0)warnings.push("HISTORICAL_LARGE_MOVES_REVIEWED");
+ if((Number(q.zeroVolume)||0)>0)warnings.push("ZERO_VOLUME_ROWS_PRESENT");
  if(/yahoo/i.test(String(item.provider||"")))reasons.push("FALLBACK_SOURCE_UNRANKED");
  const eligible=reasons.length===0;
- return {...item,dataQualityGate:{eligible,status:eligible?"PASS":"BLOCK",ageDays:age,requiredBars:200,reasons},score:eligible?item.score:null,signal:eligible?item.signal:"BLOCKED · DATA QUALITY"};
+ const status=!eligible?"BLOCK":warnings.length?"PASS_WITH_WARNINGS":"PASS";
+ return {...item,dataQualityGate:{eligible,status,ageDays:age,validBars,requiredBars:200,latestDailyMovePct:latestMove===null?null:Number((latestMove*100).toFixed(2)),reasons,warnings},score:eligible?item.score:null,signal:eligible?item.signal:"BLOCKED · DATA QUALITY"};
 }
 async function yahooFallback(cutoff,symbols=ASSETS){
  const results=new Map(),queue=[...symbols];let next=0;
@@ -69,3 +77,4 @@ instruments=instruments.map(x=>{
 });
 const sourceSummary={primary:"Aethereal Data CSV",fallback:"Yahoo Finance",fallbackQueried:needsBackup.length,backupSelected:sourceDecisions.filter(x=>x.selected==="Yahoo Finance").length,primaryRetained:sourceDecisions.filter(x=>x.selected!=="Yahoo Finance").length,policy:"Fallback only when it has >=2 valid bars, bar count >= primary, and latest date >= primary. No overwrite by shorter or older history.",decisions:sourceDecisions};
 res.setHeader("Cache-Control","s-maxage=900, stale-while-revalidate=3600");res.status(200).json({ok:true,provider,frequency:"Daily",years,from:cutoff.toISOString().slice(0,10),updatedAt:new Date().toISOString(),count:instruments.length,available:instruments.filter(x=>x.rows>=200).length,qualitySummary:{invalidOHLC:instruments.reduce((a,x)=>a+(x.quality?.invalidOHLC||0),0),duplicateDates:instruments.reduce((a,x)=>a+(x.quality?.duplicateDates||0),0),zeroVolume:instruments.reduce((a,x)=>a+(x.quality?.zeroVolume||0),0),largeDailyMove:instruments.reduce((a,x)=>a+(x.quality?.largeDailyMove||0),0)},sourceManager:sourceSummary,instruments,notice:"Dữ liệu cuối ngày, không phải giá realtime; dùng nghiên cứu và giáo dục."});}catch(e){res.status(502).json({ok:false,error:e.message,notice:"Không có dữ liệu giả được tạo."});}};
+module.exports.applyDataQualityGate = applyDataQualityGate;
