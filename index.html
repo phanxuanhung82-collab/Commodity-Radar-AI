@@ -60,8 +60,39 @@ body{background:linear-gradient(180deg,#07121b 0%,#0a1722 100%)!important}
 .provider-tools>summary:after{color:#9eacb9!important}
 input,select,textarea{color-scheme:dark}
 
+
+/* NEXT310 theme switch: light mode overrides the dark palette without changing layout. */
+#themeToggle{font-size:19px!important;width:40px;height:40px;border:1px solid #304453!important;border-radius:50%;background:#142431!important;color:#f3d88a!important;display:grid;place-items:center;padding:0!important}
+body.light-theme,body.light-theme html{background:#f3f6f8!important;color:#202a33!important;color-scheme:light}
+body.light-theme{background:#f3f6f8!important}
+body.light-theme .top{background:#fff!important;color:#202a33!important;border-color:#e3e8ed!important}
+body.light-theme .top h1,body.light-theme .top button{color:#202a33!important}
+body.light-theme #themeToggle{background:#f2f5f7!important;color:#263746!important;border-color:#d7dfe6!important}
+body.light-theme .search{background:#f0f3f6!important;border-color:#dce3e9!important}
+body.light-theme .search input{color:#202a33!important}
+body.light-theme .chips button{background:#fff!important;color:#303b46!important;border-color:#dce3e9!important}
+body.light-theme .chips button.active{background:#222!important;color:#fff!important;border-color:#222!important}
+body.light-theme .fxline,body.light-theme .fxline b{color:#687582!important}
+body.light-theme .highlight,body.light-theme .healthbox,body.light-theme .provider-tools,body.light-theme .provider-tools .provider-content{background:#fff!important;color:#34414d!important;border-color:#e0e6eb!important}
+body.light-theme .highlight p,body.light-theme .healthbox,body.light-theme .healthbox b,body.light-theme .provider-tools>summary{color:#34414d!important}
+body.light-theme .sectionhead{background:#f3f6f8!important;color:#34414d!important;border-color:#e2e7ec!important}
+body.light-theme .item{background:#fff!important;color:#202a33!important;border-color:#e6ebef!important}
+body.light-theme .item:active{background:#f3f6f8!important}
+body.light-theme .sub,body.light-theme .openprice,body.light-theme .local small{color:#6e7a86!important}
+body.light-theme .chartbox{background:#fff!important;color:#202a33!important}
+body.light-theme .chartbox.fullscreen,body.light-theme body.chart-fullscreen>#chartbox{background:#fff!important}
+body.light-theme .charthead select,body.light-theme .charthead button,body.light-theme .modebar select,body.light-theme .charttools button{background:#fff!important;color:#263746!important;border-color:#dce3e9!important}
+body.light-theme .modebar,body.light-theme .indicatorbar,body.light-theme .chartnote,body.light-theme .status,body.light-theme .foot{color:#687582!important}
+body.light-theme .chartwrap{background:#fff!important}
+body.light-theme .patternbox,body.light-theme .signalbox,body.light-theme .trade-signal,body.light-theme .mtf-panel,body.light-theme .backtest-results{background:#fff!important;color:#34414d!important;border-color:#e0e6eb!important}
+body.light-theme .signalgrid>div,body.light-theme .mtf-grid>div,body.light-theme .backtest-metrics div{background:#f4f6f8!important;color:#34414d!important;border-color:#e0e6eb!important}
+body.light-theme .signalgrid small,body.light-theme .signalsettings,body.light-theme .patternmuted,body.light-theme .trade-signal p,body.light-theme .trade-levels span,body.light-theme .mtf-grid small,body.light-theme .mtf-panel>small{color:#687582!important}
+body.light-theme .trade-levels b,body.light-theme .mtf-grid b,body.light-theme .backtest-metrics b{color:#263746!important}
+body.light-theme .backtest-actions button{background:#fff!important;color:#263746!important;border-color:#dce3e9!important}
+body.light-theme input,body.light-theme select,body.light-theme textarea{color-scheme:light}
+
 </style></head><body>
-<header class="top"><button id="back" aria-label="Quay lại">‹</button><h1>Hàng hóa</h1><button id="refresh" aria-label="Cập nhật">↻</button></header>
+<header class="top"><button id="back" aria-label="Quay lại">‹</button><h1>Hàng hóa</h1><button id="themeToggle" type="button" aria-label="Chuyển giao diện" title="Chuyển sáng/tối">☀</button><button id="refresh" aria-label="Cập nhật">↻</button></header>
 <div class="search"><span>⌕</span><input id="search" placeholder="Tìm mặt hàng hoặc mã hợp đồng..." autocomplete="off"></div>
 <nav class="chips" id="categories">
 <button class="active" data-cat="all">Tất cả</button><button data-cat="agri">Nông sản</button><button data-cat="metals">Kim loại</button><button data-cat="energy">Năng lượng</button><button data-cat="softs">Nguyên liệu mềm</button><button data-cat="livestock">Chăn nuôi</button><button data-cat="other">Khác</button>
@@ -570,11 +601,11 @@ function render(){
    out+=part.map(x=>{
     const a=assets[x.symbol]||{name:x.name,exchange:"—",unit:"đơn vị nguồn"};
     const contract=x.contractReference||null;
-    const contractLine=contract?('HĐ chuẩn '+contract.exchangeProductCode+' · '+fmt(contract.contractSize,0)+' '+contract.contractUnit+' · tick '+fmt(contract.tickSize,6)+' / '+contract.currency+' '+fmt(contract.tickValue,2)+' · tháng: CHƯA XÁC MINH'):'Chưa có thông số hợp đồng tham chiếu';
+    const contractLine=contract?('HĐ chuẩn '+contract.exchangeProductCode+' · '+fmt(contract.contractSize,0)+' '+contract.contractUnit+' · tick '+fmt(contract.tickSize,6)+' / '+contract.currency+' '+fmt(contract.tickValue,2)+' · mã futures liên tục; chưa có mã hợp đồng tháng/đáo hạn được xác nhận'):'Chưa có thông số hợp đồng tham chiếu';
     const last=x.latest?.close,chg=x.changePct,cv=converted(x.symbol,last);
     const change=Number.isFinite(chg)?(chg>=0?"+":"")+fmt(chg,2)+"%":"—";
     const date=x.latest?.date||"Chưa có dữ liệu";
-    return '<button class="item" data-symbol="'+x.symbol+'"><div><div class="iname">'+a.name+' <span class="sub" style="display:inline-block;margin-left:5px">'+x.symbol+'</span></div><div class="sub">● '+a.exchange+' · '+a.unit+' · '+date+'</div><div class="sub">'+contractLine+'</div></div><div class="price">'+(Number.isFinite(last)?'<div class="last '+(chg<0?'red':'')+'">'+fmt(last)+'</div>':'<div class="last nodata">—</div>')+(Number.isFinite(x.latest?.open)?'<small class="openprice">Mở phiên: '+fmt(x.latest.open)+'</small>':'')+'<span class="change '+(chg<0?'neg':'')+'">'+(Number.isFinite(last)?change:'CHƯA CÓ GIÁ NGUỒN')+'</span></div><div class="local">'+(cv?'<small>Quy đổi tham chiếu</small>':'')+(cv?fmt(cv.value,0):'—')+'<small>'+(cv?cv.unit:(!Number.isFinite(last)?'Chưa có giá nguồn · chưa thể quy đổi':'Không có hệ số quy đổi phù hợp'))+'</small><span class="chartlink">▥ Biểu đồ</span></div></button>';
+    return '<button class="item" data-symbol="'+x.symbol+'"><div><div class="iname">'+a.name+' <span class="sub" style="display:inline-block;margin-left:5px">'+x.symbol+'</span></div><div class="sub">● '+a.exchange+' · '+a.unit+' · '+date+'</div><div class="sub">'+contractLine+'</div></div><div class="price">'+(Number.isFinite(last)?'<div class="last '+(chg<0?'red':'')+'">'+fmt(last)+'</div>':'<div class="last nodata">—</div>')+(Number.isFinite(x.latest?.open)?'<small class="openprice">Mở phiên: '+fmt(x.latest.open)+'</small>':'')+'<span class="change '+(chg<0?'neg':'')+'">'+(Number.isFinite(last)?change:'THIẾU GIÁ NGUỒN')+'</span></div><div class="local">'+(cv?'<small>Quy đổi tham chiếu</small>':'')+(cv?fmt(cv.value,0):'—')+'<small>'+(cv?cv.unit:(!Number.isFinite(last)?'Chưa có giá nguồn · chưa thể quy đổi':'Không có hệ số quy đổi phù hợp'))+'</small><span class="chartlink">▥ Biểu đồ</span></div></button>';
    }).join("");
   }
   $("list").innerHTML=out||'<div class="status">Không tìm thấy mặt hàng phù hợp.</div>';
@@ -1337,6 +1368,26 @@ function exportAndroidChartQa(){
 $("runAndroidChartQa").addEventListener("click",runAndroidChartQa);
 $("exportAndroidChartQa").addEventListener("click",exportAndroidChartQa);
 $("showNext145Checklist").addEventListener("click",()=>{const el=$("next145Checklist");el.hidden=!el.hidden;});
+
+
+const THEME_KEY="commodityRadar.theme.v1";
+function applyTheme(mode){
+ const light=mode==="light";
+ document.body.classList.toggle("light-theme",light);
+ const button=$("themeToggle");
+ if(button){button.textContent=light?"☾":"☀";button.setAttribute("aria-label",light?"Chuyển sang giao diện tối":"Chuyển sang giao diện sáng");button.title=light?"Chuyển sang giao diện tối":"Chuyển sang giao diện sáng";}
+ const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=light?"#ffffff":"#07121b";
+}
+function initThemeToggle(){
+ let mode="dark";try{mode=localStorage.getItem(THEME_KEY)==="light"?"light":"dark";}catch(e){}
+ applyTheme(mode);
+ $("themeToggle")?.addEventListener("click",()=>{
+  const next=document.body.classList.contains("light-theme")?"dark":"light";
+  try{localStorage.setItem(THEME_KEY,next);}catch(e){}
+  applyTheme(next);
+ });
+}
+initThemeToggle();
 
 load();loadFireAntStatus();checkProviderStatuses();
 </script><script src="./version-manager.js"></script></body></html>
