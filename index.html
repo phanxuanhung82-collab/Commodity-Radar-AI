@@ -22,6 +22,44 @@
 .chartbox.fullscreen .chartwrap .charttools,body.chart-fullscreen #chartbox .chartwrap .charttools{position:relative!important;inset:auto!important;flex:0 0 40px;height:40px;padding:2px 6px;box-shadow:none}
 .chartbox.fullscreen .chartwrap #chart,body.chart-fullscreen #chartbox .chartwrap #chart{height:calc(100% - 40px)!important;flex:1 1 auto}
 @media(max-width:520px){.chartwrap .charttools{flex-basis:40px;height:40px;justify-content:flex-end;padding:2px 5px}.chartwrap .charttools button{width:32px;height:32px;min-width:32px;font-size:18px}}
+
+/* NEXT309 — VinaStalk-inspired dark background only; preserve layout and behavior */
+:root{color-scheme:dark;color:#e6edf5;background:#07121b}
+html,body{background:#07121b!important;color:#e6edf5}
+body{background:linear-gradient(180deg,#07121b 0%,#0a1722 100%)!important}
+.top{background:#091722!important;color:#e6edf5!important;border-color:#1b2a36!important}
+.top h1,.top button{color:#e6edf5!important}
+.search{background:#14232f!important;border:1px solid #243746}
+.search input{color:#e6edf5}
+.search input::placeholder{color:#8b9aa8}
+.chips button{background:#101f2b!important;color:#c7d2de!important;border-color:#263846!important}
+.chips button.active{background:#d8c58a!important;color:#10202b!important;border-color:#d8c58a!important}
+.fxline,.fxline b{color:#9eacb9}
+.highlight,.healthbox,.provider-tools,.provider-tools .provider-content{background:#0d1c27!important;color:#dce6ef!important;border-color:#263746!important}
+.highlight h2{color:#8bb8e8!important}
+.highlight p,.healthbox,.healthbox b,.provider-tools>summary{color:#c2cfdb!important}
+.sectionhead{background:#0c1b26!important;color:#dce6ef;border-color:#263746!important}
+.item{background:#0a1822!important;color:#e6edf5!important;border-color:#1d2d39!important}
+.item:active{background:#142634!important}
+.sub,.openprice,.local small,.fxline{color:#91a0ae!important}
+.last,.green{color:#62c58b!important}
+.red{color:#ff777e!important}
+.change{background:#14382d!important;color:#79d6a0!important}
+.change.neg{background:#3b2028!important;color:#ff9298!important}
+.chartbox{background:#0a1822!important;color:#e6edf5;border-color:#1c2d3a!important}
+.chartbox.fullscreen,body.chart-fullscreen>#chartbox{background:#081722!important}
+.charthead select,.charthead button,.modebar select,.charttools button{background:#142431!important;color:#e6edf5!important;border-color:#304453!important}
+.modebar,.indicatorbar,.chartnote,.status,.foot{color:#9aa9b7!important}
+.chartwrap{background:#0c1b27!important}
+.patternbox,.signalbox,.trade-signal,.mtf-panel,.backtest-results{background:#10212d!important;color:#dce6ef!important;border-color:#2a3c49!important}
+.signalgrid>div,.mtf-grid>div,.backtest-metrics div{background:#152936!important;color:#dce6ef!important;border-color:#2a3c49!important}
+.signalgrid small,.signalsettings,.patternmuted,.trade-signal p,.trade-levels span,.mtf-grid small,.mtf-panel>small{color:#9eacb9!important}
+.trade-levels b,.mtf-grid b,.backtest-metrics b{color:#e6edf5!important}
+.backtest-actions button{background:#142431!important;color:#e6edf5!important;border-color:#304453!important}
+.provider-tools>summary small{color:#9eacb9!important}
+.provider-tools>summary:after{color:#9eacb9!important}
+input,select,textarea{color-scheme:dark}
+
 </style></head><body>
 <header class="top"><button id="back" aria-label="Quay lại">‹</button><h1>Hàng hóa</h1><button id="refresh" aria-label="Cập nhật">↻</button></header>
 <div class="search"><span>⌕</span><input id="search" placeholder="Tìm mặt hàng hoặc mã hợp đồng..." autocomplete="off"></div>
