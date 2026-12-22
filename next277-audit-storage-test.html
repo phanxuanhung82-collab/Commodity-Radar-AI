@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEXT277 · Audit Storage Isolation Test</title>
+<style>
+body{font:15px system-ui,sans-serif;max-width:760px;margin:24px auto;padding:0 16px;color:#20252b}
+h1{font-size:22px}button{padding:10px 14px;border:1px solid #ccd3da;border-radius:8px;background:#fff;font:inherit}
+.pass{color:#16804b}.fail{color:#b42318}.note{background:#f5f7f9;padding:12px;border-radius:9px}
+li{margin:9px 0}small{color:#68717a}
+</style>
+</head>
+<body>
+<h1>NEXT277 · Kiểm thử Audit Storage cô lập</h1>
+<p class="note"><b>Isolation:</b> Bộ kiểm thử chỉ dùng FakeStorage trong bộ nhớ. Không đọc/ghi localStorage, IndexedDB, API thị trường hoặc dữ liệu Production.</p>
+<button id="run">Chạy 3 bài kiểm thử</button>
+<ol id="results"><li>Chưa chạy.</li></ol>
+<p id="summary"></p>
+<script>
+"use strict";
+class FakeStorage {
+  constructor(){this.data=new Map();this.failKeys=new Set();}
+  getItem(k){return this.data.has(k)?this.data.get(k):null;}
+  setItem(k,v){if(this.failKeys.has(k)){this.failKeys.delete(k);const e=new Error("Simulated quota exceeded");e.name="QuotaExceededError";throw e;}this.data.set(k,String(v));}
+  removeItem(k){this.data.delete(k);}
+}
+const PRIMARY="audit.primary", BACKUP="audit.backup";
+function safeWrite(storage, records){
+  const serialized=JSON.stringify(records);
+  try{
+    storage.setItem(BACKUP,serialized);
+    storage.setItem(PRIMARY,serialized);
+    return {ok:true,recovered:false};
+  }catch(error){
+    return {ok:false,error:error.name||"WRITE_ERROR"};
+  }
+}
+function safeRead(storage){
+  const raw=storage.getItem(PRIMARY);
+  try{
+    const parsed=JSON.parse(raw||"[]");
+    if(!Array.isArray(parsed))throw new Error("INVALID_SCHEMA");
+    return {records:parsed,recovered:false};
+  }catch(_){
+    try{
+      const backup=JSON.parse(storage.getItem(BACKUP)||"null");
+      if(!Array.isArray(backup))throw new Error("INVALID_BACKUP");
+      return {records:backup,recovered:true};
+    }catch(error){
+      return {records:[],recovered:false,error:"NO_VALID_BACKUP"};
+    }
+  }
+}
+function safeRestore(storage){
+  const backupRaw=storage.getItem(BACKUP);
+  let records;
+  try{records=JSON.parse(backupRaw||"null");if(!Array.isArray(records))throw new Error("INVALID_BACKUP");}
+  catch(_){return {ok:false,error:"INVALID_BACKUP"};}
+  try{storage.setItem(PRIMARY,JSON.stringify(records));return {ok:true,count:records.length};}
+  catch(error){return {ok:false,error:error.name||"RESTORE_ERROR"};}
+}
+function runTests(){
+  const tests=[];
+  const add=(name,fn)=>{try{const detail=fn();tests.push({name,passed:detail===true,detail:detail===true?"Đạt":String(detail)});}
+    catch(e){tests.push({name,passed:false,detail:e.message||String(e)});}};
+  add("QuotaExceededError không làm mất bản backup",()=>{
+    const s=new FakeStorage(),original=[{eventId:"keep-1"},{eventId:"keep-2"}];
+    s.setItem(BACKUP,JSON.stringify(original));s.failKeys.add(PRIMARY);
+    const result=safeWrite(s,[{eventId:"new"}]);
+    return !result.ok&&result.error==="QuotaExceededError"&&JSON.parse(s.getItem(BACKUP)).length===2;
+  });
+  add("JSON chính bị hỏng được đọc từ backup",()=>{
+    const s=new FakeStorage(),original=[{eventId:"recover-1"}];
+    s.setItem(BACKUP,JSON.stringify(original));s.setItem(PRIMARY,"{broken json");
+    const result=safeRead(s);
+    return result.recovered&&result.records[0].eventId==="recover-1";
+  });
+  add("Khôi phục chịu lỗi quota và chạy lại thành công",()=>{
+    const s=new FakeStorage(),original=[{eventId:"restore-1"}];
+    s.setItem(BACKUP,JSON.stringify(original));s.failKeys.add(PRIMARY);
+    const first=safeRestore(s);
+    const backupIntact=JSON.parse(s.getItem(BACKUP))[0].eventId==="restore-1";
+    const second=safeRestore(s);
+    return !first.ok&&backupIntact&&second.ok&&JSON.parse(s.getItem(PRIMARY))[0].eventId==="restore-1";
+  });
+  const list=document.getElementById("results");list.replaceChildren();
+  for(const t of tests){const li=document.createElement("li");li.className=t.passed?"pass":"fail";li.textContent=(t.passed?"PASS · ":"FAIL · ")+t.name+" — "+t.detail;list.append(li);}
+  const passed=tests.filter(t=>t.passed).length;
+  document.getElementById("summary").textContent="Kết quả: "+passed+"/"+tests.length+" PASS · "+(passed===tests.length?"Bộ mô phỏng đạt.":"Còn lỗi cần xử lý.");
+  return {suite:"NEXT277_FAKE_STORAGE_V1",isolation:"IN_MEMORY_ONLY",checkedAt:new Date().toISOString(),summary:{passed,total:tests.length},tests};
+}
+document.getElementById("run").addEventListener("click",runTests);
+</script>
+</body>
+</html>
