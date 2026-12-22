@@ -455,10 +455,12 @@ function render(){
    out+='<div class="sectionhead">'+label+' · '+part.length+' mặt hàng</div>';
    out+=part.map(x=>{
     const a=assets[x.symbol]||{name:x.name,exchange:"—",unit:"đơn vị nguồn"};
+    const contract=x.contractReference||null;
+    const contractLine=contract?('HĐ chuẩn '+contract.exchangeProductCode+' · '+fmt(contract.contractSize,0)+' '+contract.contractUnit+' · tick '+fmt(contract.tickSize,6)+' / '+contract.currency+' '+fmt(contract.tickValue,2)+' · tháng: CHƯA XÁC MINH'):'Chưa có thông số hợp đồng tham chiếu';
     const last=x.latest?.close,chg=x.changePct,cv=converted(x.symbol,last);
     const change=Number.isFinite(chg)?(chg>=0?"+":"")+fmt(chg,2)+"%":"—";
     const date=x.latest?.date||"Chưa có dữ liệu";
-    return '<button class="item" data-symbol="'+x.symbol+'"><div><div class="iname">'+a.name+' <span class="sub" style="display:inline-block;margin-left:5px">'+x.symbol+'</span></div><div class="sub">● '+a.exchange+' · '+a.unit+' · '+date+'</div></div><div class="price">'+(Number.isFinite(last)?'<div class="last '+(chg<0?'red':'')+'">'+fmt(last)+'</div>':'<div class="last nodata">—</div>')+(Number.isFinite(x.latest?.open)?'<small class="openprice">Mở phiên: '+fmt(x.latest.open)+'</small>':'')+'<span class="change '+(chg<0?'neg':'')+'">'+(Number.isFinite(last)?change:'CHƯA CÓ GIÁ NGUỒN')+'</span></div><div class="local">'+(cv?'<small>Quy đổi tham chiếu</small>':'')+(cv?fmt(cv.value,0):'—')+'<small>'+(cv?cv.unit:(!Number.isFinite(last)?'Chưa có giá nguồn · chưa thể quy đổi':'Không có hệ số quy đổi phù hợp'))+'</small><span class="chartlink">▥ Biểu đồ</span></div></button>';
+    return '<button class="item" data-symbol="'+x.symbol+'"><div><div class="iname">'+a.name+' <span class="sub" style="display:inline-block;margin-left:5px">'+x.symbol+'</span></div><div class="sub">● '+a.exchange+' · '+a.unit+' · '+date+'</div><div class="sub">'+contractLine+'</div></div><div class="price">'+(Number.isFinite(last)?'<div class="last '+(chg<0?'red':'')+'">'+fmt(last)+'</div>':'<div class="last nodata">—</div>')+(Number.isFinite(x.latest?.open)?'<small class="openprice">Mở phiên: '+fmt(x.latest.open)+'</small>':'')+'<span class="change '+(chg<0?'neg':'')+'">'+(Number.isFinite(last)?change:'CHƯA CÓ GIÁ NGUỒN')+'</span></div><div class="local">'+(cv?'<small>Quy đổi tham chiếu</small>':'')+(cv?fmt(cv.value,0):'—')+'<small>'+(cv?cv.unit:(!Number.isFinite(last)?'Chưa có giá nguồn · chưa thể quy đổi':'Không có hệ số quy đổi phù hợp'))+'</small><span class="chartlink">▥ Biểu đồ</span></div></button>';
    }).join("");
   }
   $("list").innerHTML=out||'<div class="status">Không tìm thấy mặt hàng phù hợp.</div>';
