@@ -68,3 +68,38 @@ test("invalid latest OHLC blocks even when history is otherwise clean", () => {
   assert.equal(result.dataQualityGate.eligible, false);
   assert.ok(result.dataQualityGate.reasons.includes("NO_VALID_LATEST_OHLC"));
 });
+
+test("latest positive volume passes the volume gate", () => {
+  const result = applyDataQualityGate(base, now);
+  assert.equal(result.dataQualityGate.volumeStatus, "VALID");
+  assert.equal(result.dataQualityGate.eligible, true);
+});
+
+test("latest zero volume blocks and is classified separately", () => {
+  const result = applyDataQualityGate({ ...base, latest: { ...base.latest, volume: 0 } }, now);
+  assert.equal(result.dataQualityGate.volumeStatus, "ZERO_VOLUME");
+  assert.ok(result.dataQualityGate.reasons.includes("ZERO_VOLUME"));
+  assert.equal(result.dataQualityGate.eligible, false);
+  assert.equal(result.score, null);
+  assert.equal(result.signal, "BLOCKED · DATA QUALITY");
+});
+
+test("latest missing or null volume blocks as MISSING_VOLUME", () => {
+  for (const volume of [null, undefined, ""]) {
+    const latest = { ...base.latest, volume };
+    if (volume === undefined) delete latest.volume;
+    const result = applyDataQualityGate({ ...base, latest }, now);
+    assert.equal(result.dataQualityGate.volumeStatus, "MISSING_VOLUME");
+    assert.ok(result.dataQualityGate.reasons.includes("MISSING_VOLUME"));
+    assert.equal(result.dataQualityGate.eligible, false);
+  }
+});
+
+test("latest negative or non-finite volume blocks as INVALID_VOLUME", () => {
+  for (const volume of [-1, "not-a-number", Infinity]) {
+    const result = applyDataQualityGate({ ...base, latest: { ...base.latest, volume } }, now);
+    assert.equal(result.dataQualityGate.volumeStatus, "INVALID_VOLUME");
+    assert.ok(result.dataQualityGate.reasons.includes("INVALID_VOLUME"));
+    assert.equal(result.dataQualityGate.eligible, false);
+  }
+});
