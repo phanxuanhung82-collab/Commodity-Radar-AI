@@ -417,10 +417,10 @@ function bindDataHealthControls(){
    const bars=Number(x.rows)||0,invalid=Number(x.quality?.invalidOHLC)||0;
    const status=!date?"THIẾU GIÁ":age>7?"DỮ LIỆU CŨ":bars>0&&bars<200?"LỊCH SỬ NGẮN":invalid>0?"OHLC LỖI":"ĐẠT";
    return {...x,age,bars,invalid,status};
-  }).filter(x=>selected==="all"||(selected==="missing"&&x.status==="THIẾU GIÁ")||(selected==="stale"&&x.status==="DỮ LIỆU CŨ")||(selected==="invalid"&&x.invalid>0)||(selected==="short"&&x.bars>0&&x.bars<200));
+  }).filter(x=>selected==="all"||(selected==="missing"&&x.status==="THIẾU GIÁ")||(selected==="stale"&&x.status==="DỮ LIỆU CŨ")||(selected==="invalid"&&x.invalid>0)||(selected==="short"&&x.bars>0&&x.bars<200)||(selected==="volume"&&["MISSING_VOLUME","ZERO_VOLUME","INVALID_VOLUME"].includes(x.dataQualityGate?.volumeStatus)));
   const esc=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
-  const header=["Symbol","Commodity","Provider","Latest date","Age days","Valid candles","CSV rows","Invalid OHLC","Status","Source decision"];
-  const lines=[header,...list.map(x=>[x.symbol,x.name,x.provider,x.latest?.date,x.age,x.bars,x.quality?.sourceRows,x.invalid,x.status,(market?.sourceManager?.decisions||[]).find(d=>d.symbol===x.symbol)?.reason||x.sourceDecision])].map(row=>row.map(esc).join(","));
+  const header=["Symbol","Commodity","Provider","Latest date","Age days","Valid candles","CSV rows","Invalid OHLC","Latest volume status","Latest volume","Status","Source decision"];
+  const lines=[header,...list.map(x=>[x.symbol,x.name,x.provider,x.latest?.date,x.age,x.bars,x.quality?.sourceRows,x.invalid,x.dataQualityGate?.volumeStatus,x.dataQualityGate?.latestVolume,x.status,(market?.sourceManager?.decisions||[]).find(d=>d.symbol===x.symbol)?.reason||x.sourceDecision])].map(row=>row.map(esc).join(","));
   const blob=new Blob(["\uFEFF"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"});
   const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="commodity-radar-data-health-"+new Date().toISOString().slice(0,10)+".csv";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
  });
