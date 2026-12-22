@@ -18,7 +18,7 @@ const verifiedContract = {
 function validInput(overrides = {}) {
   return {
     contract: verifiedContract,
-    capital: 10000,
+    capital: 100000,
     riskRate: 0.01,
     entry: 100,
     stop: 95,
@@ -66,10 +66,10 @@ test("blocks missing FX conversion for different currencies", () => {
 test("calculates quantity and applies risk, margin and portfolio caps", () => {
   const result = calculatePositionSizing(validInput());
   assert.equal(result.status, "PASS");
-  assert.equal(result.quantity, 1);
-  assert.equal(result.caps.risk, 1);
+  assert.equal(result.quantity, 4);
+  assert.equal(result.caps.risk, 9);
   assert.equal(result.caps.margin, 5);
-  assert.equal(result.caps.portfolioRisk, 9);
+  assert.equal(result.caps.portfolioRisk, 4);
 });
 
 test("blocks when quantity is zero due to insufficient margin", () => {
