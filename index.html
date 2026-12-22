@@ -252,9 +252,16 @@ function readSignalAuditLog(){
   return uniqueValidSignalAuditEvents(data);
  }catch(_){return [];}
 }
+function buildSignalAuditRunId(rows){
+ if(!Array.isArray(rows)||!rows.length)return "";
+ const snapshot=JSON.stringify(rows.map(x=>({symbol:String(x.symbol||"UNKNOWN"),provider:x.provider||market?.provider||"UNKNOWN",date:x.latest?.date||null,ohlc:x.latest?{open:x.latest.open,high:x.latest.high,low:x.latest.low,close:x.latest.close,volume:x.latest.volume}:null,volumeStatus:x.dataQualityGate?.volumeStatus||"UNKNOWN",eligible:x.dataQualityGate?.eligible===true,reasons:Array.isArray(x.dataQualityGate?.reasons)?x.dataQualityGate.reasons:[],score:Number.isFinite(Number(x.score))?Number(x.score):null,signal:x.signal||"NO_SIGNAL"})).sort((a,b)=>a.symbol.localeCompare(b.symbol)));
+ let h1=2166136261,h2=0x9e3779b9;
+ for(let i=0;i<snapshot.length;i++){const code=snapshot.charCodeAt(i);h1=Math.imul(h1^code,16777619);h2=Math.imul(h2^code,2246822519);}
+ return "snapshot:"+((h1>>>0).toString(16).padStart(8,"0"))+((h2>>>0).toString(16).padStart(8,"0"));
+}
 function recordSignalAuditLog(rows){
  if(!Array.isArray(rows)||!rows.length)return;
- const runId=String(market?.updatedAt||"").trim();if(!runId)return;
+ const runId=buildSignalAuditRunId(rows);if(!runId)return;
  try{
   if(localStorage.getItem(SIGNAL_AUDIT_KEY+".lastRun")===runId){renderSignalAuditLog();return;}
   const checkedAt=new Date().toISOString();
@@ -409,7 +416,9 @@ function buildAuditRegressionReport(){
   ["PASS có gateEligible=false bị từ chối",validateSignalAuditEvent({...pass,gateEligible:false})===false],
   ["BLOCK có gateEligible=true bị từ chối",validateSignalAuditEvent({...block,gateEligible:true})===false],
   ["PASS có gateEligible=true được chấp nhận",validateSignalAuditEvent({...pass,gateEligible:true})===true],
-  ["JSON round-trip không làm hỏng Audit hợp lệ",roundTrip.length===unique.length]
+  ["JSON round-trip không làm hỏng Audit hợp lệ",roundTrip.length===unique.length],
+  ["Cùng snapshot không đổi runId dù updatedAt thay đổi",buildSignalAuditRunId([{symbol:"X",latest:{date:"2026-12-22",close:10},dataQualityGate:{eligible:true,volumeStatus:"VALID"}}])===buildSignalAuditRunId([{symbol:"X",latest:{date:"2026-12-22",close:10},dataQualityGate:{eligible:true,volumeStatus:"VALID"}}])],
+  ["Snapshot thay đổi giá tạo runId mới",buildSignalAuditRunId([{symbol:"X",latest:{date:"2026-12-22",close:10},dataQualityGate:{eligible:true,volumeStatus:"VALID"}}])!==buildSignalAuditRunId([{symbol:"X",latest:{date:"2026-12-22",close:11},dataQualityGate:{eligible:true,volumeStatus:"VALID"}}])]
  ];
  const valid=Array.isArray(raw)?raw.filter(validateSignalAuditEvent):[];
  const unique=uniqueValidSignalAuditEvents(Array.isArray(raw)?raw:[]);
