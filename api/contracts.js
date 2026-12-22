@@ -1,6 +1,6 @@
 "use strict";
 
-const { registry, validateRegistry, VERIFIED_AT } = require("./contract-registry");
+const { registry, validateRegistry, getPositionSizingGate, VERIFIED_AT } = require("./contract-registry");
 
 module.exports = async function handler(req, res) {
   if (req.method !== "GET") {
@@ -12,7 +12,8 @@ module.exports = async function handler(req, res) {
   const items = registry.map((item) => ({
     ...item,
     executable: false,
-    executionBlockReason: "CONTINUOUS_SYMBOL_NOT_MAPPED_TO_VERIFIED_MONTH_CONTRACT"
+    executionBlockReason: "CONTINUOUS_SYMBOL_NOT_MAPPED_TO_VERIFIED_MONTH_CONTRACT",
+    positionSizingGate: getPositionSizingGate(item)
   }));
 
   res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=600");
