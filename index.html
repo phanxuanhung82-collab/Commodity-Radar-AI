@@ -10,6 +10,25 @@
 </nav>
 <div class="fxline"><span id="fxstatus">Tỷ giá USD/VND đang tải…</span><span id="updated">—</span></div>
 <div id="dualstatus" class="healthbox" style="margin:10px 16px;padding:12px 14px">Dual Data Engine: đang kiểm tra kết nối FireAnt…</div>
+<section id="versionManager" class="healthbox" style="margin:10px 16px;padding:12px 14px;border:1px solid #dce2e8;border-radius:12px;background:#fff">
+ <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+  <b>QUẢN LÝ PHIÊN BẢN · VERSION MANAGER</b><span style="font-size:11px;color:#147a49;background:#eaf6ef;padding:4px 8px;border-radius:20px">NEXT279 PREVIEW</span>
+ </div>
+ <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0">
+  <div style="background:#f5f7f9;padding:9px;border-radius:8px"><small style="display:block;color:#68717a">Production ổn định</small><b>7303b366</b></div>
+  <div style="background:#f5f7f9;padding:9px;border-radius:8px"><small style="display:block;color:#68717a">Nhánh kiểm thử</small><b>next279-version-manager</b></div>
+ </div>
+ <p style="font-size:12px;color:#59636e;line-height:1.5;margin:8px 0">Sao lưu gồm LocalStorage và lịch sử CSV trong IndexedDB. Tệp được kiểm tra SHA-256 trước khi khôi phục. Khôi phục chỉ chạy khi bạn chủ động chọn tệp và xác nhận.</p>
+ <div style="display:flex;gap:8px;flex-wrap:wrap">
+  <button id="versionBackupExport" type="button" style="border:1px solid #cbd5df;border-radius:8px;background:#fff;padding:9px 11px">Xuất bản sao lưu</button>
+  <label for="versionBackupFile" style="border:1px solid #cbd5df;border-radius:8px;background:#fff;padding:9px 11px;cursor:pointer">Kiểm tra tệp sao lưu</label>
+  <input id="versionBackupFile" type="file" accept="application/json,.json" style="display:none">
+  <button id="versionBackupRestore" type="button" disabled style="border:1px solid #cbd5df;border-radius:8px;background:#f5f7f9;padding:9px 11px;opacity:.55">Khôi phục</button>
+ </div>
+ <div id="versionManagerStatus" role="status" aria-live="polite" style="font-size:12px;color:#59636e;margin-top:9px">Đang khởi tạo Version Manager…</div>
+ <a href="https://vercel.com/phanxuanhung82-4667/commodity-radar-ai/8pHpsbRZwwYSfFF2oGoh65soeNAj" target="_blank" rel="noopener" style="display:inline-block;margin-top:9px;font-size:12px;color:#2563eb">Mở Production deployment · quản lý rollback mã ứng dụng ↗</a>
+ <p style="font-size:11px;color:#7b8490;margin:7px 0 0">Lưu ý: Khôi phục ở đây là khôi phục dữ liệu trình duyệt. Quay lui mã ứng dụng phải thực hiện trong Vercel; panel không tự đổi Production.</p>
+</section>
 <details id="providerTools" class="provider-tools"><summary><span>NGUỒN DỮ LIỆU & HỢP ĐỒNG THÁNG</span><small>FireAnt · Massive · Databento · CSV · Cấu hình</small></summary><div class="provider-content"><section id="providerConfigPanel" class="healthbox" style="margin:10px 16px;padding:12px 14px">
  <b>CẤU HÌNH KẾT NỐI NHÀ CUNG CẤP</b>
  <p style="margin:7px 0">Khóa API chỉ nhập trong Vercel Project → Settings → Environment Variables, chọn môi trường <b>Preview</b>. Không nhập khóa tại ứng dụng và không gửi khóa qua tin nhắn.</p>
@@ -1262,4 +1281,4 @@ $("exportAndroidChartQa").addEventListener("click",exportAndroidChartQa);
 $("showNext145Checklist").addEventListener("click",()=>{const el=$("next145Checklist");el.hidden=!el.hidden;});
 
 load();loadFireAntStatus();checkProviderStatuses();
-</script></body></html>
+</script><script src="./version-manager.js"></script></body></html>
