@@ -1,4 +1,4 @@
-const { getContract } = require("./contract-registry");
+const { getContract, getPositionSizingGate } = require("./contract-registry");
 const SOURCE = "https://dataset.aethereal.top/files/commodity-prices.csv";
 const ASSETS = [
 ["GC=F","Gold"],["SI=F","Silver"],["PL=F","Platinum"],["PA=F","Palladium"],["HG=F","Copper"],
@@ -48,7 +48,9 @@ function withContractReference(item){
   expiryDate:contract.expiryDate,
   initialMargin:contract.initialMargin,
   maintenanceMargin:contract.maintenanceMargin,
-  executable:false
+  executable:false,
+  positionSizingAllowed:getPositionSizingGate(contract).allowed,
+  positionSizingBlockReasons:getPositionSizingGate(contract).reasons
  }:null};
 }
 async function yahooFallback(cutoff,symbols=ASSETS){
