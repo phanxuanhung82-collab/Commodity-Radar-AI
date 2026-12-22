@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEXT278 · Version Safe Update Engine</title>
+<style>
+:root{color-scheme:light}body{font:15px system-ui,sans-serif;max-width:820px;margin:24px auto;padding:0 16px;color:#20252b}
+h1{font-size:23px}button{padding:11px 15px;border:1px solid #ccd3da;border-radius:9px;background:white;font:inherit}
+.note{background:#f4f6f8;padding:13px;border-radius:10px;line-height:1.5}
+.pass{color:#147a49}.fail{color:#b42318}li{margin:10px 0}.meta{color:#66717c;font-size:13px}
+</style>
+</head>
+<body>
+<h1>NEXT278 · Version Safe Update Engine</h1>
+<p class="note"><b>Chế độ cô lập:</b> Chỉ dùng FakeStorage trong bộ nhớ. Không truy cập localStorage, IndexedDB, API, dữ liệu người dùng hoặc Production. Đây là nguyên mẫu kiểm chứng cơ chế, chưa tự cập nhật ứng dụng chính.</p>
+<button id="run">Chạy 6 bài kiểm thử</button>
+<ol id="results"><li>Chưa chạy.</li></ol>
+<p id="summary"></p>
+<p class="meta">Nguyên tắc: snapshot bất biến · backup trước update · validate trước commit · migration có kiểm soát · rollback về snapshot.</p>
+<script>
+"use strict";
+const ACTIVE="version.active", DATA="app.data", STAGED="version.staged", AUDIT="version.audit";
+const SNAP_PREFIX="version.snapshot.";
+const clone=value=>JSON.parse(JSON.stringify(value));
+class FakeStorage {
+  constructor(){this.map=new Map();}
+  get(key){return this.map.has(key)?this.map.get(key):null;}
+  set(key,value){this.map.set(key,clone(value));}
+  remove(key){this.map.delete(key);}
+}
+class VersionSafeUpdateEngine {
+  constructor(storage){this.storage=storage;}
+  read(key,fallback){const value=this.storage.get(key);return value===null?clone(fallback):clone(value);}
+  audit(event,details={}){const log=this.read(AUDIT,[]);log.push({event,details});this.storage.set(AUDIT,log);}
+  saveSnapshot(version,data){
+    const key=SNAP_PREFIX+version;
+    if(this.storage.get(key)!==null)return false;
+    this.storage.set(key,{version,data:clone(data)});
+    return true;
+  }
+  initialize(version,data){
+    if(this.storage.get(ACTIVE)!==null)throw new Error("ALREADY_INITIALIZED");
+    this.storage.set(DATA,clone(data));
+    this.storage.set(ACTIVE,version);
+    this.saveSnapshot(version,data);
+    this.audit("INITIALIZED",{version});
+  }
+  install(candidate,options={}){
+    if(!candidate||typeof candidate.version!=="string"||!candidate.version.trim())throw new Error("INVALID_VERSION");
+    const targetKey=SNAP_PREFIX+candidate.version;
+    if(this.storage.get(targetKey)!==null)throw new Error("VERSION_IMMUTABLE_EXISTS");
+    const previousVersion=this.storage.get(ACTIVE);
+    if(!previousVersion)throw new Error("NO_ACTIVE_VERSION");
+    const previousData=this.read(DATA,{});
+    this.saveSnapshot(previousVersion,previousData);
+    this.storage.set(STAGED,{version:candidate.version,bundle:clone(candidate.bundle??null)});
+    try{
+      if(typeof options.validate!=="function"||options.validate(candidate)!==true)throw new Error("VALIDATION_FAILED");
+      const migrated=typeof options.migrate==="function"?options.migrate(clone(previousData),candidate):clone(previousData);
+      if(migrated===undefined||migrated===null||typeof migrated!=="object")throw new Error("INVALID_MIGRATION_RESULT");
+      this.storage.set(DATA,clone(migrated));
+      this.saveSnapshot(candidate.version,migrated);
+      this.storage.set(ACTIVE,candidate.version);
+      this.storage.remove(STAGED);
+      this.audit("UPDATE_COMMITTED",{from:previousVersion,to:candidate.version});
+      return {ok:true,from:previousVersion,to:candidate.version};
+    }catch(error){
+      this.storage.set(DATA,previousData);
+      this.storage.set(ACTIVE,previousVersion);
+      this.storage.remove(STAGED);
+      this.audit("UPDATE_ABORTED",{candidate:candidate.version,reason:error.message});
+      return {ok:false,activeVersion:previousVersion,error:error.message};
+    }
+  }
+  rollback(version){
+    const snapshot=this.storage.get(SNAP_PREFIX+version);
+    if(!snapshot||snapshot.version!==version)throw new Error("SNAPSHOT_NOT_FOUND");
+    const previous=this.storage.get(ACTIVE);
+    this.storage.set(DATA,clone(snapshot.data));
+    this.storage.set(ACTIVE,version);
+    this.storage.remove(STAGED);
+    this.audit("ROLLBACK",{from:previous,to:version});
+    return {ok:true,from:previous,to:version};
+  }
+  status(){return {activeVersion:this.storage.get(ACTIVE),data:this.read(DATA,{}),staged:this.storage.get(STAGED),audit:this.read(AUDIT,[])};}
+}
+function runTests(){
+ const results=[];
+ const test=(name,fn)=>{try{const detail=fn();results.push({name,pass:detail===true,detail:detail===true?"Đạt":String(detail)});}catch(e){results.push({name,pass:false,detail:e.message||String(e)});}};
+ test("Update PASS giữ snapshot phiên bản cũ bất biến",()=>{
+   const s=new FakeStorage(),e=new VersionSafeUpdateEngine(s);e.initialize("1.0.0",{watchlist:["GAS"],schema:1});
+   const r=e.install({version:"1.1.0",bundle:"candidate"},{validate:()=>true,migrate:d=>({...d,schema:2})});
+   const old=s.get(SNAP_PREFIX+"1.0.0");
+   return r.ok&&e.status().activeVersion==="1.1.0"&&old.data.schema===1&&old.data.watchlist[0]==="GAS";
+ });
+ test("Validation FAIL không đổi phiên bản và dữ liệu",()=>{
+   const s=new FakeStorage(),e=new VersionSafeUpdateEngine(s);e.initialize("1.0.0",{cash:100,watchlist:["HPG"]});
+   const r=e.install({version:"2.0.0"},{validate:()=>false});
+   const st=e.status();return !r.ok&&st.activeVersion==="1.0.0"&&st.data.cash===100&&st.data.watchlist[0]==="HPG"&&st.staged===null;
+ });
+ test("Migration lỗi giữ nguyên dữ liệu gốc",()=>{
+   const s=new FakeStorage(),e=new VersionSafeUpdateEngine(s);e.initialize("1.0.0",{schema:1,rows:[1,2]});
+   const r=e.install({version:"1.2.0"},{validate:()=>true,migrate:()=>{throw new Error("MIGRATION_FAILED")}});
+   const st=e.status();return !r.ok&&st.activeVersion==="1.0.0"&&st.data.schema===1&&st.data.rows.length===2;
+ });
+ test("Không cho ghi đè snapshot đã tồn tại",()=>{
+   const s=new FakeStorage(),e=new VersionSafeUpdateEngine(s);e.initialize("1.0.0",{value:"original"});
+   e.install({version:"1.1.0"},{validate:()=>true,migrate:d=>({...d,value:"new"})});
+   const before=s.get(SNAP_PREFIX+"1.0.0");
+   let rejected=false;try{e.install({version:"1.0.0"},{validate:()=>true});}catch(err){rejected=err.message==="VERSION_IMMUTABLE_EXISTS";}
+   const after=s.get(SNAP_PREFIX+"1.0.0");
+   return rejected&&JSON.stringify(before)===JSON.stringify(after);
+ });
+ test("Rollback khôi phục đúng version và dữ liệu",()=>{
+   const s=new FakeStorage(),e=new VersionSafeUpdateEngine(s);e.initialize("1.0.0",{settings:{ema:21},watchlist:["VNM"]});
+   e.install({version:"1.1.0"},{validate:()=>true,migrate:d=>({settings:{ema:50},watchlist:["HPG"]})});
+   const r=e.rollback("1.0.0"),st=e.status();
+   return r.ok&&st.activeVersion==="1.0.0"&&st.data.settings.ema===21&&st.data.watchlist[0]==="VNM";
+ });
+ test("Audit ghi nhận update và rollback",()=>{
+   const s=new FakeStorage(),e=new VersionSafeUpdateEngine(s);e.initialize("1.0.0",{x:1});
+   e.install({version:"1.1.0"},{validate:()=>true});e.rollback("1.0.0");
+   const log=e.status().audit;
+   return log.some(x=>x.event==="UPDATE_COMMITTED")&&log.some(x=>x.event==="ROLLBACK");
+ });
+ const list=document.getElementById("results");list.replaceChildren();
+ for(const r of results){const li=document.createElement("li");li.className=r.pass?"pass":"fail";li.textContent=(r.pass?"PASS · ":"FAIL · ")+r.name+" — "+r.detail;list.append(li);}
+ const passed=results.filter(r=>r.pass).length;
+ document.getElementById("summary").textContent="Kết quả: "+passed+"/"+results.length+" PASS · "+(passed===results.length?"Nguyên mẫu đạt kiểm thử.":"Cần sửa lỗi trước khi tích hợp.");
+ return {suite:"NEXT278_VERSION_SAFE_UPDATE_V1",isolation:"IN_MEMORY_ONLY",summary:{passed,total:results.length},tests:results};
+}
+document.getElementById("run").addEventListener("click",runTests);
+</script>
+</body>
+</html>
