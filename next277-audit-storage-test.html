@@ -29,7 +29,12 @@ const PRIMARY="audit.primary", BACKUP="audit.backup";
 function safeWrite(storage, records){
   const serialized=JSON.stringify(records);
   try{
-    storage.setItem(BACKUP,serialized);
+    const previous=storage.getItem(PRIMARY);
+    if(previous!==null){
+      const parsed=JSON.parse(previous);
+      if(!Array.isArray(parsed))throw new Error("INVALID_EXISTING_AUDIT");
+      storage.setItem(BACKUP,previous);
+    }
     storage.setItem(PRIMARY,serialized);
     return {ok:true,recovered:false};
   }catch(error){
@@ -66,7 +71,7 @@ function runTests(){
     catch(e){tests.push({name,passed:false,detail:e.message||String(e)});}};
   add("QuotaExceededError không làm mất bản backup",()=>{
     const s=new FakeStorage(),original=[{eventId:"keep-1"},{eventId:"keep-2"}];
-    s.setItem(BACKUP,JSON.stringify(original));s.failKeys.add(PRIMARY);
+    s.setItem(PRIMARY,JSON.stringify(original));s.failKeys.add(PRIMARY);
     const result=safeWrite(s,[{eventId:"new"}]);
     return !result.ok&&result.error==="QuotaExceededError"&&JSON.parse(s.getItem(BACKUP)).length===2;
   });
