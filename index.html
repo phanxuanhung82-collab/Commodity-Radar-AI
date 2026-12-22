@@ -228,6 +228,7 @@ function validateSignalAuditEvent(x){
  if(!Number.isFinite(Date.parse(x.checkedAt))||!Array.isArray(x.reasonCodes))return false;
  if(x.decision==="BLOCK"&&x.signal!=="BLOCKED_NO_BUY")return false;
  if(x.decision==="PASS"&&x.signal==="BLOCKED_NO_BUY")return false;
+ if(x.gateEligible!==undefined&&x.gateEligible!==(x.decision==="PASS"))return false;
  if(x.latestVolumeStatus!==undefined){
   if(!["VALID","MISSING_VOLUME","ZERO_VOLUME","INVALID_VOLUME","UNKNOWN"].includes(x.latestVolumeStatus))return false;
   if(x.decision==="PASS"&&x.latestVolumeStatus!=="VALID")return false;
@@ -365,6 +366,8 @@ function buildSignalReplayReport(){
   ["BLOCK hợp lệ",validateSignalAuditEvent(validBlock)===true],
   ["Từ chối BLOCK gắn nhãn BUY",validateSignalAuditEvent(invalidBlock)===false],
   ["Từ chối PASS có Volume mới nhất thiếu",validateSignalAuditEvent({...validPass,latestVolumeStatus:"MISSING_VOLUME"})===false],
+  ["Từ chối PASS có gateEligible=false",validateSignalAuditEvent({...validPass,gateEligible:false})===false],
+  ["Giữ tương thích Audit cũ thiếu trường Volume",validateSignalAuditEvent(validPass)===true],
   ["Chấp nhận BLOCK Volume thiếu có reason",validateSignalAuditEvent({...validBlock,latestVolumeStatus:"MISSING_VOLUME",reasonCodes:["MISSING_VOLUME"]})===true],
   ["Từ chối bản ghi thiếu eventId",validateSignalAuditEvent({...validPass,eventId:""})===false],
   ["Từ chối decision không hợp lệ",validateSignalAuditEvent({...validPass,decision:"BUY"})===false]
@@ -396,7 +399,11 @@ function buildAuditRegressionReport(){
   ["BLOCK Volume thiếu có reason được chấp nhận",validateSignalAuditEvent({...block,latestVolumeStatus:"MISSING_VOLUME",reasonCodes:["MISSING_VOLUME"]})===true],
   ["Dữ liệu không phải mảng được xử lý an toàn",uniqueValidSignalAuditEvents({event:pass}).length===0],
   ["Giới hạn lưu trữ không vượt 1.000",uniqueValidSignalAuditEvents(Array.from({length:1005},(_,i)=>({...pass,eventId:"reg-"+i}))).length===SIGNAL_AUDIT_MAX],
-  ["PASS không bị diễn giải thành lệnh BUY",pass.decision==="PASS"&&pass.signal!=="BUY"]
+  ["PASS không bị diễn giải thành lệnh BUY",pass.decision==="PASS"&&pass.signal!=="BUY"],
+  ["Bản ghi Audit cũ không có trường Volume vẫn đọc được",validateSignalAuditEvent(pass)===true],
+  ["PASS có gateEligible=false bị từ chối",validateSignalAuditEvent({...pass,gateEligible:false})===false],
+  ["BLOCK có gateEligible=true bị từ chối",validateSignalAuditEvent({...block,gateEligible:true})===false],
+  ["PASS có gateEligible=true được chấp nhận",validateSignalAuditEvent({...pass,gateEligible:true})===true]
  ];
  const valid=Array.isArray(raw)?raw.filter(validateSignalAuditEvent):[];
  const unique=uniqueValidSignalAuditEvents(Array.isArray(raw)?raw:[]);
