@@ -227,6 +227,12 @@ function validateSignalAuditEvent(x){
  if(typeof x.symbol!=="string"||!x.symbol||!["PASS","BLOCK"].includes(x.decision))return false;
  if(!Number.isFinite(Date.parse(x.checkedAt))||!Array.isArray(x.reasonCodes))return false;
  if(x.decision==="BLOCK"&&x.signal!=="BLOCKED_NO_BUY")return false;
+ if(x.decision==="PASS"&&x.signal==="BLOCKED_NO_BUY")return false;
+ if(x.latestVolumeStatus!==undefined){
+  if(!["VALID","MISSING_VOLUME","ZERO_VOLUME","INVALID_VOLUME","UNKNOWN"].includes(x.latestVolumeStatus))return false;
+  if(x.decision==="PASS"&&x.latestVolumeStatus!=="VALID")return false;
+  if(x.decision==="BLOCK"&&["MISSING_VOLUME","ZERO_VOLUME","INVALID_VOLUME"].includes(x.latestVolumeStatus)&&!x.reasonCodes.includes(x.latestVolumeStatus))return false;
+ }
  return true;
 }
 function uniqueValidSignalAuditEvents(data){
@@ -255,7 +261,7 @@ function recordSignalAuditLog(rows){
   const events=rows.map(x=>{
    const gate=x.dataQualityGate||{eligible:false,status:"BLOCK",reasons:["GATE_NOT_RETURNED"]};
    const passed=gate.eligible===true;
-   return {eventId:runId+"|"+x.symbol,runId,checkedAt,symbol:String(x.symbol||"UNKNOWN"),name:x.name||x.symbol,decision:passed?"PASS":"BLOCK",decisionStatus:passed?(gate.status||"PASS"):"BLOCK",reasonCodes:Array.isArray(gate.reasons)?gate.reasons:["GATE_NOT_RETURNED"],provider:x.provider||market?.provider||"UNKNOWN",sourceDecision:x.sourceDecision||"NOT_SPECIFIED",latestDate:x.latest?.date||null,latestOHLC:x.latest?{open:x.latest.open,high:x.latest.high,low:x.latest.low,close:x.latest.close,volume:x.latest.volume}:null,validBars:Number(x.rows)||0,quality:{invalidOHLC:Number(x.quality?.invalidOHLC)||0,duplicateDates:Number(x.quality?.duplicateDates)||0,zeroVolume:Number(x.quality?.zeroVolume)||0,largeDailyMove:Number(x.quality?.largeDailyMove)||0},score:Number.isFinite(Number(x.score))?Number(x.score):null,signal:passed?(x.signal||"NO_SIGNAL"):"BLOCKED_NO_BUY",ruleVersion:"DATA_QUALITY_GATE_V1",signalModelVersion:"RADAR_SCORE_V1"};
+   return {eventId:runId+"|"+x.symbol,runId,checkedAt,symbol:String(x.symbol||"UNKNOWN"),name:x.name||x.symbol,decision:passed?"PASS":"BLOCK",decisionStatus:passed?(gate.status||"PASS"):"BLOCK",reasonCodes:Array.isArray(gate.reasons)?gate.reasons:["GATE_NOT_RETURNED"],provider:x.provider||market?.provider||"UNKNOWN",sourceDecision:x.sourceDecision||"NOT_SPECIFIED",latestDate:x.latest?.date||null,latestOHLC:x.latest?{open:x.latest.open,high:x.latest.high,low:x.latest.low,close:x.latest.close,volume:x.latest.volume}:null,latestVolumeStatus:gate.volumeStatus||"UNKNOWN",latestVolume:gate.latestVolume??null,gateEligible:passed,validBars:Number(x.rows)||0,quality:{invalidOHLC:Number(x.quality?.invalidOHLC)||0,duplicateDates:Number(x.quality?.duplicateDates)||0,zeroVolume:Number(x.quality?.zeroVolume)||0,largeDailyMove:Number(x.quality?.largeDailyMove)||0},score:Number.isFinite(Number(x.score))?Number(x.score):null,signal:passed?(x.signal||"NO_SIGNAL"):"BLOCKED_NO_BUY",ruleVersion:"DATA_QUALITY_GATE_V1",signalModelVersion:"RADAR_SCORE_V1"};
   }).filter(x=>validateSignalAuditEvent(x)&&!seen.has(x.eventId)&&seen.add(x.eventId));
   localStorage.setItem(SIGNAL_AUDIT_KEY,JSON.stringify([...events,...existing].slice(0,SIGNAL_AUDIT_MAX)));
   localStorage.setItem(SIGNAL_AUDIT_KEY+".lastRun",runId);
@@ -358,6 +364,8 @@ function buildSignalReplayReport(){
   ["PASS hợp lệ",validateSignalAuditEvent(validPass)===true],
   ["BLOCK hợp lệ",validateSignalAuditEvent(validBlock)===true],
   ["Từ chối BLOCK gắn nhãn BUY",validateSignalAuditEvent(invalidBlock)===false],
+  ["Từ chối PASS có Volume mới nhất thiếu",validateSignalAuditEvent({...validPass,latestVolumeStatus:"MISSING_VOLUME"})===false],
+  ["Chấp nhận BLOCK Volume thiếu có reason",validateSignalAuditEvent({...validBlock,latestVolumeStatus:"MISSING_VOLUME",reasonCodes:["MISSING_VOLUME"]})===true],
   ["Từ chối bản ghi thiếu eventId",validateSignalAuditEvent({...validPass,eventId:""})===false],
   ["Từ chối decision không hợp lệ",validateSignalAuditEvent({...validPass,decision:"BUY"})===false]
  ];
@@ -382,6 +390,10 @@ function buildAuditRegressionReport(){
   ["Bản ghi không hợp lệ bị loại",uniqueValidSignalAuditEvents([pass,{...pass,eventId:"",decision:"UNKNOWN"}]).length===1],
   ["BLOCK không thể mang nhãn BUY",validateSignalAuditEvent({...block,signal:"BUY"})===false],
   ["BLOCK hợp lệ giữ BLOCKED_NO_BUY",validateSignalAuditEvent(block)===true],
+  ["PASS không được mang nhãn BLOCKED_NO_BUY",validateSignalAuditEvent({...pass,signal:"BLOCKED_NO_BUY"})===false],
+  ["PASS có Volume thiếu bị từ chối",validateSignalAuditEvent({...pass,latestVolumeStatus:"MISSING_VOLUME"})===false],
+  ["BLOCK Volume thiếu phải có reason tương ứng",validateSignalAuditEvent({...block,latestVolumeStatus:"MISSING_VOLUME",reasonCodes:["OTHER"]})===false],
+  ["BLOCK Volume thiếu có reason được chấp nhận",validateSignalAuditEvent({...block,latestVolumeStatus:"MISSING_VOLUME",reasonCodes:["MISSING_VOLUME"]})===true],
   ["Dữ liệu không phải mảng được xử lý an toàn",uniqueValidSignalAuditEvents({event:pass}).length===0],
   ["Giới hạn lưu trữ không vượt 1.000",uniqueValidSignalAuditEvents(Array.from({length:1005},(_,i)=>({...pass,eventId:"reg-"+i}))).length===SIGNAL_AUDIT_MAX],
   ["PASS không bị diễn giải thành lệnh BUY",pass.decision==="PASS"&&pass.signal!=="BUY"]
