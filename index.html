@@ -10,6 +10,13 @@
 </nav>
 <div class="fxline"><span id="fxstatus">Tỷ giá USD/VND đang tải…</span><span id="updated">—</span></div>
 <div id="dualstatus" class="healthbox" style="margin:10px 16px;padding:12px 14px">Dual Data Engine: đang kiểm tra kết nối FireAnt…</div>
+<section id="positionSizingPanel" class="healthbox" style="margin:10px 16px;padding:12px 14px">
+ <b>POSITION SIZING · KIỂM SOÁT RỦI RO</b>
+ <div id="positionSizingStatus" style="margin-top:7px">Đang kiểm tra điều kiện hợp đồng…</div>
+ <div id="positionSizingSummary" style="margin-top:5px;font-size:12px;color:#59636e">Chưa có kết quả kiểm tra.</div>
+ <div id="positionSizingReasons" style="margin-top:7px;font-size:12px;line-height:1.6"></div>
+ <small style="display:block;margin-top:8px;color:#68717a">Chỉ hiển thị trạng thái cổng an toàn. Chưa tính khối lượng thực tế khi tháng hợp đồng, expiry, first notice và margin chưa được xác minh. Không tạo hoặc gửi lệnh.</small>
+</section>
 <details id="providerTools" class="provider-tools"><summary><span>NGUỒN DỮ LIỆU & HỢP ĐỒNG THÁNG</span><small>FireAnt · Massive · Databento · CSV · Cấu hình</small></summary><div class="provider-content"><section id="providerConfigPanel" class="healthbox" style="margin:10px 16px;padding:12px 14px">
  <b>CẤU HÌNH KẾT NỐI NHÀ CUNG CẤP</b>
  <p style="margin:7px 0">Khóa API chỉ nhập trong Vercel Project → Settings → Environment Variables, chọn môi trường <b>Preview</b>. Không nhập khóa tại ứng dụng và không gửi khóa qua tin nhắn.</p>
@@ -657,6 +664,30 @@ async function loadFireAntStatus(){
   el.classList.remove("healthwarn");
  }catch(e){el.innerHTML='<b>DUAL DATA ENGINE</b> · FireAnt: <b>CHƯA ĐỌC ĐƯỢC</b><br><small>'+String(e.message||e).replace(/[<>&]/g,"")+'. Không ảnh hưởng nguồn futures liên tục.</small>';el.classList.add("healthwarn");}
 }
+async function loadPositionSizingGate(){
+ const status=$("positionSizingStatus"),summary=$("positionSizingSummary"),reasons=$("positionSizingReasons");
+ if(!status||!summary||!reasons)return;
+ try{
+  const response=await fetchWithTimeout("/api/contracts",{cache:"no-store"},12000);
+  const data=await response.json();
+  if(!response.ok||!data.ok)throw new Error(data.error||("HTTP "+response.status));
+  const items=Array.isArray(data.instruments)?data.instruments:[];
+  const blocked=items.filter(x=>x.positionSizingGate?.allowed!==true);
+  const allowed=items.length-blocked.length;
+  status.innerHTML=allowed===items.length&&items.length>0
+   ?'<b class="healthgood">PASS · '+allowed+' hợp đồng đủ điều kiện</b>'
+   :'<b class="healthbad">BLOCK · '+blocked.length+' / '+items.length+' hợp đồng chưa đủ điều kiện</b>';
+  summary.textContent="Registry: "+data.status+" · Sẵn sàng sizing: "+allowed+" · Bị khóa: "+blocked.length+".";
+  const counts=new Map();
+  for(const item of blocked)for(const reason of (item.positionSizingGate?.reasons||[]))counts.set(reason,(counts.get(reason)||0)+1);
+  const top=[...counts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,6);
+  reasons.textContent=top.length?"Lý do khóa phổ biến: "+top.map(([reason,count])=>reason+" ("+count+")").join(" · "):"Không có lý do BLOCK được trả về.";
+ }catch(error){
+  status.innerHTML='<b class="healthwarn">BLOCK · Không xác minh được cổng sizing</b>';
+  summary.textContent=String(error.message||error).replace(/[<>&]/g,"");
+  reasons.textContent="Fail-closed: không có dữ liệu xác minh thì không cho phép sizing.";
+ }
+}
 async function load(){
  if(isLoadingMarket)return;isLoadingMarket=true;lastAutoRefresh=Date.now();
  $("status").textContent="Đang tải dữ liệu giá cuối ngày…";$("status").classList.remove("error");
@@ -1224,5 +1255,5 @@ $("runAndroidChartQa").addEventListener("click",runAndroidChartQa);
 $("exportAndroidChartQa").addEventListener("click",exportAndroidChartQa);
 $("showNext145Checklist").addEventListener("click",()=>{const el=$("next145Checklist");el.hidden=!el.hidden;});
 
-load();loadFireAntStatus();checkProviderStatuses();
+load();loadPositionSizingGate();loadFireAntStatus();checkProviderStatuses();
 </script></body></html>
