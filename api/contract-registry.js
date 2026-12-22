@@ -70,6 +70,20 @@ function getContract(continuousSymbol) {
   return registry.find((item) => item.continuousSymbol === continuousSymbol) || null;
 }
 
+function getPositionSizingGate(item) {
+  const reasons = [];
+  if (!item || typeof item !== "object") return { allowed: false, reasons: ["CONTRACT_REFERENCE_MISSING"] };
+  if (item.vendorMonthMapping !== "VERIFIED") reasons.push("VENDOR_MONTH_MAPPING_UNVERIFIED");
+  if (!item.contractMonth) reasons.push("CONTRACT_MONTH_MISSING");
+  if (!item.expiryDate) reasons.push("EXPIRY_DATE_MISSING");
+  if (!item.firstNoticeDate) reasons.push("FIRST_NOTICE_DATE_MISSING");
+  if (!item.rollRule || item.rollRule === "UNVERIFIED") reasons.push("ROLL_RULE_UNVERIFIED");
+  if (!(Number.isFinite(item.initialMargin) && item.initialMargin > 0)) reasons.push("INITIAL_MARGIN_MISSING");
+  if (!(Number.isFinite(item.maintenanceMargin) && item.maintenanceMargin > 0)) reasons.push("MAINTENANCE_MARGIN_MISSING");
+  if (item.status !== "VERIFIED_EXECUTABLE") reasons.push("CONTRACT_NOT_VERIFIED_EXECUTABLE");
+  return { allowed: reasons.length === 0, reasons };
+}
+
 function validateRegistry(items = registry) {
   const errors = [];
   const seen = new Set();
@@ -93,4 +107,4 @@ function validateRegistry(items = registry) {
   return errors;
 }
 
-module.exports = { registry, getContract, validateRegistry, VERIFIED_AT };
+module.exports = { registry, getContract, validateRegistry, getPositionSizingGate, VERIFIED_AT };
