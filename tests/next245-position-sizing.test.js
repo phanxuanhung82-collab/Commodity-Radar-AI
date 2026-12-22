@@ -55,7 +55,7 @@ test("blocks invalid stop and zero stop distance", () => {
 
 test("blocks when data quality is not PASS or price is stale", () => {
   assert.ok(calculatePositionSizing(validInput({ dataQualityStatus: "PASS_WITH_WARNINGS" })).reasons.includes("DATA_QUALITY_NOT_PASS"));
-  assert.ok(calculatePositionSizing(validInput({ priceTimestamp: 1 })).reasons.includes("PRICE_STALE_OR_TIMESTAMP_INVALID"));
+  assert.ok(calculatePositionSizing(validInput({ priceTimestamp: 1, now: 1000000 })).reasons.includes("PRICE_STALE_OR_TIMESTAMP_INVALID"));
 });
 
 test("blocks missing FX conversion for different currencies", () => {
