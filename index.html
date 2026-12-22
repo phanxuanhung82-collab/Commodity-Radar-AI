@@ -13,6 +13,15 @@
 @media(orientation:landscape) and (max-height:600px){.chartwrap{height:clamp(300px,68vh,500px)}}
 .chartbox.fullscreen .chartwrap,body.chart-fullscreen #chartbox .chartwrap{height:auto!important;min-height:0!important}
 .chartbox.fullscreen .chartwrap #chart,body.chart-fullscreen #chartbox .chartwrap #chart{height:100%!important}
+
+/* NEXT282: keep chart controls outside the plotting canvas and reserve right price-axis space. */
+.chartwrap{display:flex;flex-direction:column;min-height:0}
+.chartwrap .charttools{position:relative!important;inset:auto!important;order:0;flex:0 0 44px;width:100%;height:44px;box-sizing:border-box;display:flex;align-items:center;justify-content:flex-end;gap:6px;padding:3px 8px;background:#fff;border-bottom:1px solid #edf0f2;box-shadow:none;z-index:3!important;pointer-events:auto!important}
+.chartwrap .charttools button{width:34px;height:34px;min-width:34px;font-size:19px;box-shadow:none;background:#fff}
+.chartwrap #chart{order:1;flex:1 1 auto;height:calc(100% - 44px)!important;min-height:0;width:100%!important}
+.chartbox.fullscreen .chartwrap .charttools,body.chart-fullscreen #chartbox .chartwrap .charttools{position:relative!important;inset:auto!important;flex:0 0 40px;height:40px;padding:2px 6px;box-shadow:none}
+.chartbox.fullscreen .chartwrap #chart,body.chart-fullscreen #chartbox .chartwrap #chart{height:calc(100% - 40px)!important;flex:1 1 auto}
+@media(max-width:520px){.chartwrap .charttools{flex-basis:40px;height:40px;justify-content:flex-end;padding:2px 5px}.chartwrap .charttools button{width:32px;height:32px;min-width:32px;font-size:18px}}
 </style></head><body>
 <header class="top"><button id="back" aria-label="Quay lại">‹</button><h1>Hàng hóa</h1><button id="refresh" aria-label="Cập nhật">↻</button></header>
 <div class="search"><span>⌕</span><input id="search" placeholder="Tìm mặt hàng hoặc mã hợp đồng..." autocomplete="off"></div>
