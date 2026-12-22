@@ -30,13 +30,13 @@ const rows = [
   ["ZS=F", "ZS", "CBOT", "Soybeans", "bushel", 5000, 0.0025, "USD", 12.5, "https://www.cmegroup.com/markets/agriculture/grains/soybean.contractSpecs.html", "USD per bushel; quote tick 0.25 cent"],
   ["KC=F", "KC", "ICE_FUTURES_US", "Coffee C Arabica", "lb", 37500, 0.0005, "USD", 18.75, "https://www.ice.com/products/15/Coffee-C-Futures", "USD per lb; quote tick 0.05 cent"],
   ["SB=F", "SB", "ICE_FUTURES_US", "Sugar No. 11", "lb", 112000, 0.0001, "USD", 11.2, "https://www.ice.com/products/23/Sugar-No-11-Futures", "USD per lb; quote tick 0.01 cent"],
-  ["CC=F", "CC", "ICE_FUTURES_US", "Cocoa", "metric tonne", 10, 1, "USD", 10, "https://www.ice.com/products/ cocoa"],
+  ["CC=F", "CC", "ICE_FUTURES_US", "Cocoa", "metric tonne", 10, 1, "USD", 10, "https://www.ice.com/products/7/Cocoa-Futures"],
   ["CT=F", "CT", "ICE_FUTURES_US", "Cotton No. 2", "lb", 50000, 0.0001, "USD", 5, "https://www.ice.com/products/254/Cotton-No-2-Futures", "USD per lb; quote tick 0.01 cent"],
   ["LE=F", "LE", "CME", "Live Cattle", "lb", 40000, 0.00025, "USD", 10, "https://www.cmegroup.com/markets/agriculture/livestock/live-cattle.contractSpecs.html"],
   ["ZM=F", "ZM", "CBOT", "Soybean Meal", "short ton", 100, 0.10, "USD", 10, "https://www.cmegroup.com/markets/agriculture/oilseeds/soybean-meal.contractSpecs.html"],
   ["ZL=F", "ZL", "CBOT", "Soybean Oil", "lb", 60000, 0.0001, "USD", 6, "https://www.cmegroup.com/markets/agriculture/oilseeds/soybean-oil.contractSpecs.html"],
   ["KE=F", "KE", "CBOT", "KC HRW Wheat", "bushel", 5000, 0.0025, "USD", 12.5, "https://www.cmegroup.com/markets/agriculture/grains/kc-wheat.contractSpecs.html", "USD per bushel; quote tick 0.25 cent"],
-  ["OJ=F", "OJ", "ICE_FUTURES_US", "FCOJ-A", "lb solids", 15000, 0.0005, "USD", 7.5, "https://www.ice.com/products/oj"],
+  ["OJ=F", "OJ", "ICE_FUTURES_US", "FCOJ-A", "lb solids", 15000, 0.0005, "USD", 7.5, "https://www.ice.com/products/30/FCOJ-A-Futures"],
   ["HE=F", "HE", "CME", "Lean Hogs", "lb", 40000, 0.00025, "USD", 10, "https://www.cmegroup.com/markets/agriculture/livestock/lean-hogs.contractSpecs.html"],
   ["GF=F", "GF", "CME", "Feeder Cattle", "lb", 50000, 0.00025, "USD", 12.5, "https://www.cmegroup.com/markets/agriculture/livestock/feeder-cattle.contractSpecs.html"],
   ["LBS=F", "LBR", "CME", "Lumber", "board feet", 27500, 0.0005, "USD", 13.75, "https://www.cmegroup.com/markets/agriculture/lumber-and-pulp/lumber.contractSpecs.html", "USD per 1,000 board feet; tick $0.50 per 1,000 board feet"]
@@ -86,6 +86,7 @@ function validateRegistry(items = registry) {
     if (!(Number.isFinite(item.contractSize) && item.contractSize > 0)) errors.push("INVALID_CONTRACT_SIZE:" + (key || "UNKNOWN"));
     if (!(Number.isFinite(item.tickSize) && item.tickSize > 0)) errors.push("INVALID_TICK_SIZE:" + (key || "UNKNOWN"));
     if (!(Number.isFinite(item.tickValue) && item.tickValue > 0)) errors.push("INVALID_TICK_VALUE:" + (key || "UNKNOWN"));
+    if (Number.isFinite(item.tickSize) && Number.isFinite(item.contractSize) && Number.isFinite(item.tickValue) && Math.abs(item.tickSize * item.contractSize - item.tickValue) > 1e-8) errors.push("TICK_VALUE_MISMATCH:" + (key || "UNKNOWN"));
     if (!item.officialSourceUrl || !/^https:\/\//.test(item.officialSourceUrl)) errors.push("MISSING_OFFICIAL_SOURCE:" + (key || "UNKNOWN"));
     if (item.vendorMonthMapping !== "VERIFIED" && (item.contractMonth !== null || item.expiryDate !== null)) errors.push("UNVERIFIED_MONTH_MAPPING_HAS_CONTRACT_DATES:" + key);
   }
