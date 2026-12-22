@@ -24,9 +24,10 @@ const ACTIVE="version.active", DATA="app.data", STAGED="version.staged", AUDIT="
 const SNAP_PREFIX="version.snapshot.";
 const clone=value=>JSON.parse(JSON.stringify(value));
 class FakeStorage {
-  constructor(){this.map=new Map();}
+  constructor(){this.map=new Map();this.failOnceKeys=new Set();}
   get(key){return this.map.has(key)?this.map.get(key):null;}
-  set(key,value){this.map.set(key,clone(value));}
+  failOnce(key){this.failOnceKeys.add(key);}
+  set(key,value){if(this.failOnceKeys.has(key)){this.failOnceKeys.delete(key);throw new Error("SIMULATED_STORAGE_WRITE_FAILURE");}this.map.set(key,clone(value));}
   remove(key){this.map.delete(key);}
 }
 class VersionSafeUpdateEngine {
@@ -66,6 +67,7 @@ class VersionSafeUpdateEngine {
       this.audit("UPDATE_COMMITTED",{from:previousVersion,to:candidate.version});
       return {ok:true,from:previousVersion,to:candidate.version};
     }catch(error){
+      this.storage.remove(targetKey);
       this.storage.set(DATA,previousData);
       this.storage.set(ACTIVE,previousVersion);
       this.storage.remove(STAGED);
@@ -117,6 +119,13 @@ function runTests(){
    e.install({version:"1.1.0"},{validate:()=>true,migrate:d=>({settings:{ema:50},watchlist:["HPG"]})});
    const r=e.rollback("1.0.0"),st=e.status();
    return r.ok&&st.activeVersion==="1.0.0"&&st.data.settings.ema===21&&st.data.watchlist[0]==="VNM";
+ });
+ test("Lỗi ghi lúc commit không để lại phiên bản nửa chừng",()=>{
+   const s=new FakeStorage(),e=new VersionSafeUpdateEngine(s);e.initialize("1.0.0",{cash:500});
+   s.failOnce(ACTIVE);
+   const r=e.install({version:"1.1.0"},{validate:()=>true,migrate:d=>({...d,cash:900})});
+   const st=e.status();
+   return !r.ok&&st.activeVersion==="1.0.0"&&st.data.cash===500&&s.get(SNAP_PREFIX+"1.1.0")===null&&st.staged===null;
  });
  test("Audit ghi nhận update và rollback",()=>{
    const s=new FakeStorage(),e=new VersionSafeUpdateEngine(s);e.initialize("1.0.0",{x:1});
