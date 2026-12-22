@@ -370,23 +370,28 @@ function buildSignalReplayReport(){
   ["Giữ tương thích Audit cũ thiếu trường Volume",validateSignalAuditEvent(validPass)===true],
   ["Chấp nhận BLOCK Volume thiếu có reason",validateSignalAuditEvent({...validBlock,latestVolumeStatus:"MISSING_VOLUME",reasonCodes:["MISSING_VOLUME"]})===true],
   ["Từ chối bản ghi thiếu eventId",validateSignalAuditEvent({...validPass,eventId:""})===false],
-  ["Từ chối decision không hợp lệ",validateSignalAuditEvent({...validPass,decision:"BUY"})===false]
+  ["Từ chối decision không hợp lệ",validateSignalAuditEvent({...validPass,decision:"BUY"})===false],
+  ["JSON serialize/parse giữ nguyên bản ghi hợp lệ",roundTrip.length===source.length&&roundTrip.every((x,i)=>x.eventId===source[i].eventId)],
+  ["Dedupe và cap 1.000 sau JSON round-trip",uniqueValidSignalAuditEvents(JSON.parse(JSON.stringify(Array.from({length:1005},(_,i)=>({...validPass,eventId:"cap-"+i}))))).length===SIGNAL_AUDIT_MAX]
  ];
- const source=readSignalAuditLog(),seen=new Set(),unique=[];
- let duplicates=0;
- for(const event of source){if(!validateSignalAuditEvent(event)){continue;}if(seen.has(event.eventId)){duplicates++;continue;}seen.add(event.eventId);unique.push(event);}
+ const rawSource=(()=>{try{const value=JSON.parse(localStorage.getItem(SIGNAL_AUDIT_KEY)||"[]");return Array.isArray(value)?value:[];}catch(_){return [];}})();
+ const source=uniqueValidSignalAuditEvents(rawSource),seen=new Set(),unique=[];
+ let duplicates=0,invalidRecords=0;
+ for(const event of rawSource){if(!validateSignalAuditEvent(event)){invalidRecords++;continue;}if(seen.has(event.eventId)){duplicates++;continue;}seen.add(event.eventId);unique.push(event);}
+ const serialized=JSON.stringify(source),roundTrip=uniqueValidSignalAuditEvents(JSON.parse(serialized));
  const filtered=unique.filter(x=>{const day=String(x.checkedAt).slice(0,10);return (!from||day>=from)&&(!to||day<=to)&&(decision==="ALL"||x.decision===decision);});
  const pass=filtered.filter(x=>x.decision==="PASS").length,block=filtered.filter(x=>x.decision==="BLOCK").length;
  const bySymbol={};filtered.forEach(x=>{const k=x.symbol;bySymbol[k]??={symbol:k,total:0,PASS:0,BLOCK:0,lastSeen:x.checkedAt};bySymbol[k].total++;bySymbol[k][x.decision]++;if(x.checkedAt>bySymbol[k].lastSeen)bySymbol[k].lastSeen=x.checkedAt;});
  const reasons={};filtered.filter(x=>x.decision==="BLOCK").forEach(x=>(x.reasonCodes||[]).forEach(code=>{const k=String(code||"UNKNOWN");reasons[k]=(reasons[k]||0)+1;}));
  const timeline={};filtered.forEach(x=>{const day=String(x.checkedAt).slice(0,10);timeline[day]??={date:day,PASS:0,BLOCK:0};timeline[day][x.decision]++;});
- return {schema:"commodity-radar-signal-replay-v1",generatedAt:new Date().toISOString(),mode:"READ_ONLY_NO_TRADE_EXECUTION",filters:{from:from||null,to:to||null,decision},selfTests:cases.map(([name,passed])=>({name,passed})),source:{storedValidEvents:source.length,uniqueEvents:unique.length,duplicatesIgnored:duplicates,pass:unique.filter(x=>x.decision==="PASS").length,block:unique.filter(x=>x.decision==="BLOCK").length},replay:{eventsReplayed:filtered.length,decisionCounts:{PASS:pass,BLOCK:block},passRate:filtered.length?Number((pass/filtered.length*100).toFixed(2)):null,bySymbol:Object.values(bySymbol).sort((a,b)=>b.total-a.total),blockReasons:Object.entries(reasons).map(([reason,count])=>({reason,count})).sort((a,b)=>b.count-a.count),timeline:Object.values(timeline).sort((a,b)=>a.date.localeCompare(b.date)),buyOrdersCreated:0,marketDataMutated:false}};
+ return {schema:"commodity-radar-signal-replay-v1",generatedAt:new Date().toISOString(),mode:"READ_ONLY_NO_TRADE_EXECUTION",filters:{from:from||null,to:to||null,decision},selfTests:cases.map(([name,passed])=>({name,passed})),source:{rawRecords:rawSource.length,storedValidEvents:source.length,uniqueEvents:unique.length,duplicatesIgnored:duplicates,invalidIgnored:invalidRecords,roundTripValidEvents:roundTrip.length,pass:unique.filter(x=>x.decision==="PASS").length,block:unique.filter(x=>x.decision==="BLOCK").length},replay:{eventsReplayed:filtered.length,decisionCounts:{PASS:pass,BLOCK:block},passRate:filtered.length?Number((pass/filtered.length*100).toFixed(2)):null,bySymbol:Object.values(bySymbol).sort((a,b)=>b.total-a.total),blockReasons:Object.entries(reasons).map(([reason,count])=>({reason,count})).sort((a,b)=>b.count-a.count),timeline:Object.values(timeline).sort((a,b)=>a.date.localeCompare(b.date)),buyOrdersCreated:0,marketDataMutated:false}};
 }
 function buildAuditRegressionReport(){
  const at="2026-01-01T00:00:00.000Z";
  const pass={eventId:"reg-pass",runId:"reg-run",symbol:"REG_PASS",decision:"PASS",checkedAt:at,reasonCodes:[],signal:"NO_SIGNAL"};
  const block={eventId:"reg-block",runId:"reg-run",symbol:"REG_BLOCK",decision:"BLOCK",checkedAt:at,reasonCodes:["QUALITY_FAIL"],signal:"BLOCKED_NO_BUY"};
  const raw=(()=>{try{return JSON.parse(localStorage.getItem(SIGNAL_AUDIT_KEY)||"[]");}catch(_){return null;}})();
+ const roundTrip=Array.isArray(raw)?uniqueValidSignalAuditEvents(JSON.parse(JSON.stringify(raw))):[];
  const duplicate=[pass,{...pass},block];
  const checks=[
   ["Hàm dedupe giữ một eventId",uniqueValidSignalAuditEvents(duplicate).length===2],
@@ -403,7 +408,8 @@ function buildAuditRegressionReport(){
   ["Bản ghi Audit cũ không có trường Volume vẫn đọc được",validateSignalAuditEvent(pass)===true],
   ["PASS có gateEligible=false bị từ chối",validateSignalAuditEvent({...pass,gateEligible:false})===false],
   ["BLOCK có gateEligible=true bị từ chối",validateSignalAuditEvent({...block,gateEligible:true})===false],
-  ["PASS có gateEligible=true được chấp nhận",validateSignalAuditEvent({...pass,gateEligible:true})===true]
+  ["PASS có gateEligible=true được chấp nhận",validateSignalAuditEvent({...pass,gateEligible:true})===true],
+  ["JSON round-trip không làm hỏng Audit hợp lệ",roundTrip.length===unique.length]
  ];
  const valid=Array.isArray(raw)?raw.filter(validateSignalAuditEvent):[];
  const unique=uniqueValidSignalAuditEvents(Array.isArray(raw)?raw:[]);
