@@ -88,6 +88,16 @@
 <div id="list"></div>
 <div id="datahealth" class="healthbox">Kiểm tra sức khỏe dữ liệu đang chờ API…</div>
 <div id="gateaudit" class="healthbox">SIGNAL AUDIT LOG · Đang chờ lần kiểm tra đầu tiên…</div>
+<section id="backtest" class="healthbox" style="margin-top:10px">
+ <b>BACKTEST · KIỂM ĐỊNH TÍN HIỆU LỊCH SỬ</b>
+ <p style="margin:6px 0;color:#68717a">Chỉ chạy trên mã đang Data Quality Gate PASS. Quy tắc thử nghiệm: cuối phiên đóng cửa trên EMA21, EMA21 trên EMA50 và RSI14 ≥ 50; vào lệnh tại Open phiên kế tiếp, thoát tại Close sau số phiên nắm giữ đã chọn. Không dùng dữ liệu tương lai để tạo tín hiệu.</p>
+ <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:9px 0">
+  <label>Giữ lệnh <select id="btHorizon" style="padding:7px;border:1px solid #d5dbe1;border-radius:7px"><option value="3">3 phiên</option><option value="5" selected>5 phiên</option><option value="10">10 phiên</option></select></label>
+  <button id="btRun" type="button" style="padding:8px 12px;border:1px solid #d5dbe1;border-radius:8px;background:#fff">Chạy Backtest</button>
+  <button id="btExport" type="button" disabled style="padding:8px 12px;border:1px solid #d5dbe1;border-radius:8px;background:#fff">Xuất CSV giao dịch</button>
+ </div>
+ <div id="btResult" style="font-size:12px;color:#68717a">Chưa chạy. Backtest chỉ là mô phỏng lịch sử, không phải cam kết lợi nhuận hay khuyến nghị mua bán.</div>
+</section>
 <div id="status" class="status">Đang tải dữ liệu giá cuối ngày…</div>
 <section id="chartbox" class="chartbox"><div class="charthead"><h2 id="charttitle">Biểu đồ nến</h2><button id="homechart">⌂ Danh sách</button><select id="interval" aria-label="Khung nến"><option value="1D">Nến 1D</option><option value="1W">Nến 1W</option><option value="1M">Nến 1M</option><option value="4h">Nến 4H</option><option value="1h">Nến 1H</option><option value="15m">Nến 15P</option><option value="5m">Nến 5P</option><option value="1m">Nến 1P</option></select><select id="range" aria-label="Khoảng xem"><option value="63" selected>3 tháng</option><option value="126">6 tháng</option><option value="252">1 năm</option><option value="756">3 năm</option><option value="1260">5 năm</option><option value="all">Toàn bộ</option></select><button id="zoomout" aria-label="Thu nhỏ">−</button><button id="zoomin" aria-label="Phóng to">+</button><button id="fitchart">Vừa màn hình</button><button id="fullscreenchart">⛶</button><button id="closechart">×</button></div><div class="modebar"><b>Chế độ chỉ báo miễn phí</b><select id="indicatorMode"><option value="basic" selected>Cơ bản</option><option value="advanced">Nâng cao</option><option value="pro">Chuyên nghiệp</option></select><span id="modeHint">EMA · RSI · MACD</span></div>
 <div class="indicatorbar">
@@ -442,6 +452,41 @@ async function load(){
  await Promise.allSettled([radarTask,fxTask]);
 }
 let chartZoom=1,chartBaseBars=90,chartPanOffset=0,chartVisibleBars=90,tvChart=null,tvChartResize=null;const intradayCache={};
+let backtestTrades=[];
+function btEma(values,period){const k=2/(period+1);let e=null;return values.map(v=>{e=e===null?v:v*k+e*(1-k);return e;});}
+function btRsi(values,period=14){const out=Array(values.length).fill(null);if(values.length<=period)return out;let g=0,l=0;for(let i=1;i<=period;i++){const d=values[i]-values[i-1];g+=Math.max(d,0);l+=Math.max(-d,0);}g/=period;l/=period;out[period]=l===0?100:100-100/(1+g/l);for(let i=period+1;i<values.length;i++){const d=values[i]-values[i-1];g=(g*(period-1)+Math.max(d,0))/period;l=(l*(period-1)+Math.max(-d,0))/period;out[i]=l===0?100:100-100/(1+g/l);}return out;}
+function runCommodityBacktest(){
+ const out=$("btResult"),horizon=Number($("btHorizon").value)||5,items=(market?.instruments||[]).filter(x=>x.dataQualityGate?.eligible===true&&Array.isArray(x.history)&&x.history.length>=200);
+ if(!items.length){out.textContent="Không có mã nào đạt Data Quality Gate PASS với ít nhất 200 nến. Không tạo giao dịch giả.";backtestTrades=[];$("btExport").disabled=true;return;}
+ const trades=[];
+ for(const item of items){
+  const rows=item.history,closes=rows.map(x=>Number(x.close)),e21=btEma(closes,21),e50=btEma(closes,50),rsi=btRsi(closes);
+  // Signal formed at close i; entry at next available session open; exit at close horizon sessions after entry.
+  for(let i=199;i+horizon<rows.length-1;i++){
+   if(!(closes[i]>e21[i]&&e21[i]>e50[i]&&rsi[i]!==null&&rsi[i]>=50))continue;
+   const entryIndex=i+1,exitIndex=entryIndex+horizon-1,entry=Number(rows[entryIndex].open),exit=Number(rows[exitIndex].close);
+   if(!(entry>0&&exit>0))continue;
+   const ret=(exit/entry-1)*100;
+   trades.push({symbol:item.symbol,name:item.name,signalDate:rows[i].date,entryDate:rows[entryIndex].date,exitDate:rows[exitIndex].date,entry,exit,hold:horizon,returnPct:ret,category:(assets[item.symbol]||{}).cat||"other"});
+  }
+ }
+ trades.sort((a,b)=>a.exitDate.localeCompare(b.exitDate)||a.symbol.localeCompare(b.symbol));
+ backtestTrades=trades;$("btExport").disabled=!trades.length;
+ if(!trades.length){out.textContent="Không phát sinh giao dịch theo bộ quy tắc này trong lịch sử đủ điều kiện. Không suy diễn kết quả.";return;}
+ const wins=trades.filter(t=>t.returnPct>0),losses=trades.filter(t=>t.returnPct<0),avg=trades.reduce((a,t)=>a+t.returnPct,0)/trades.length,median=[...trades].map(t=>t.returnPct).sort((a,b)=>a-b),med=median.length%2?median[(median.length-1)/2]:(median[median.length/2-1]+median[median.length/2])/2;
+ let equity=1,peak=1,maxDD=0,grossWin=0,grossLoss=0;for(const t of trades){equity*=1+t.returnPct/100;peak=Math.max(peak,equity);maxDD=Math.min(maxDD,(equity/peak-1)*100);if(t.returnPct>0)grossWin+=t.returnPct;else grossLoss+=Math.abs(t.returnPct);}
+ const cats=[...new Set(trades.map(t=>t.category))].map(cat=>{const a=trades.filter(t=>t.category===cat),w=a.filter(t=>t.returnPct>0);return cat+": "+a.length+" lệnh · win "+(100*w.length/a.length).toFixed(1)+"% · TB "+(a.reduce((z,t)=>z+t.returnPct,0)/a.length).toFixed(2)+"%";});
+ const fmtPct=x=>(x>=0?"+":"")+x.toFixed(2)+"%";
+ out.innerHTML='<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:8px 0">'+
+ [['Giao dịch',trades.length],['Win rate',(wins.length/trades.length*100).toFixed(1)+'%'],['Lợi nhuận TB',fmtPct(avg)],['Median',fmtPct(med)],['Tích lũy',fmtPct((equity-1)*100)],['Max Drawdown',maxDD.toFixed(2)+'%'],['Profit Factor',grossLoss?(grossWin/grossLoss).toFixed(2):"∞"],['Thắng / thua',wins.length+' / '+losses.length],['Horizon',horizon+' phiên']].map(([k,v])=>'<div style="background:#f4f6f8;border-radius:7px;padding:8px"><small>'+k+'</small><br><b>'+v+'</b></div>').join('')+'</div><b>Phân nhóm:</b><div style="margin-top:4px">'+cats.join("<br>")+'</div><p style="margin:8px 0 0">Phạm vi: '+items.length+'/'+(market?.instruments||[]).length+' mã PASS hiện tại · '+items.reduce((n,x)=>n+x.history.length,0)+' nến cộng gộp. Kết quả gross, chưa trừ phí/thuế/trượt giá; các lệnh được tính độc lập, không mô phỏng giới hạn vốn hay vị thế chồng lấn.</p><small>Giới hạn: gate PASS là trạng thái dữ liệu hiện tại, không phải tái dựng gate tại từng ngày lịch sử. Đây là chiến lược baseline thử nghiệm, chưa được tối ưu hoặc kiểm định ngoài mẫu.</small>';
+}
+function exportBacktestCsv(){
+ if(!backtestTrades.length)return;const cols=["symbol","name","signalDate","entryDate","exitDate","entry","exit","hold","returnPct","category"],esc=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+ const csv=[cols,...backtestTrades.map(t=>cols.map(k=>t[k]))].map(row=>row.map(esc).join(",")).join("\r\n");
+ const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="commodity-radar-backtest-trades.csv";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+$("btRun").addEventListener("click",runCommodityBacktest);$("btExport").addEventListener("click",exportBacktestCsv);
+
 function detectClassicPatterns(rows){const n=rows.length;if(n<35)return [];const highs=rows.map(x=>x.high),lows=rows.map(x=>x.low),vols=rows.map(x=>Number(x.volume)||0),last=rows[n-1].close;const piv=(a,type)=>{const out=[];for(let i=2;i<a.length-2;i++){const v=a[i],ok=type==="H"?v>=a[i-1]&&v>a[i-2]&&v>=a[i+1]&&v>a[i+2]:v<=a[i-1]&&v<a[i-2]&&v<=a[i+1]&&v<a[i+2];if(ok)out.push({i,v});}return out;};const H=piv(highs,"H"),L=piv(lows,"L"),out=[],near=(a,b,p=.035)=>Math.abs(a-b)/Math.max(Math.abs(a),Math.abs(b))<=p,volAvg=(a,b)=>{const x=vols.slice(a,b+1);return x.length?x.reduce((s,v)=>s+v,0)/x.length:0;},add=(name,state,detail)=>out.push({name,state,detail}),recentL=L.filter(x=>x.i>=n-65),recentH=H.filter(x=>x.i>=n-65);
 if(recentL.length>=2){const a=recentL.at(-2),b=recentL.at(-1);if(b.i-a.i>=7&&near(a.v,b.v)){const neck=Math.max(...highs.slice(a.i,b.i+1));add("Hai đáy",last>neck?"Đã vượt neckline":last>Math.min(a.v,b.v)*1.015?"Đang hình thành":"Chưa xác nhận","Hai vùng đáy gần nhau; neckline "+neck.toFixed(3)+".");}}
 if(recentH.length>=2){const a=recentH.at(-2),b=recentH.at(-1);if(b.i-a.i>=7&&near(a.v,b.v)){const neck=Math.min(...lows.slice(a.i,b.i+1));add("Hai đỉnh",last<neck?"Đã thủng neckline":last<a.v*.985?"Đang hình thành":"Chưa xác nhận","Hai vùng đỉnh gần nhau; neckline "+neck.toFixed(3)+".");}}
