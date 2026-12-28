@@ -203,10 +203,10 @@ function bindDataHealthControls(){
   let list=[];try{list=JSON.parse(localStorage.getItem("commodity-radar-data-quality-audit-v1")||"[]");}catch(e){}
   const cols=["checkedAt","symbol","name","gate","eligible","reasons","latestDate","latestClose","ageDays","bars","provider","score","signal"];
   const esc=v=>'"'+String(Array.isArray(v)?v.join("; "):(v??"")).replace(/"/g,'""')+'"';
-  const csv=[cols,...list.map(x=>cols.map(k=>k==="reasons"?esc(x[k]):x[k]))].map(row=>row.map(esc).join(",")).join("\\n");
-  const blob=new Blob(["\\uFEFF"+csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="commodity-signal-audit.csv";a.click();URL.revokeObjectURL(url);
+  const csv=[cols,...list.map(x=>cols.map(k=>k==="reasons"?(x[k]||[]).join("; "):x[k]))].map(row=>row.map(esc).join(",")).join("\n");
+  const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="commodity-signal-audit.csv";a.click();URL.revokeObjectURL(url);
  });
- if(auditClear)auditClear.addEventListener("click",()=>{if(!confirm("Xóa toàn bộ nhật ký Data Quality trên thiết bị này?"))return;localStorage.removeItem("commodity-radar-data-quality-audit-v1");localStorage.removeItem("commodity-radar-data-quality-last-run-v1");renderDataHealth();});
+ if(auditClear)auditClear.addEventListener("click",()=>{if(!confirm("Xóa toàn bộ nhật ký Data Quality trên thiết bị này?"))return;localStorage.removeItem("commodity-radar-data-quality-audit-v1");localStorage.setItem("commodity-radar-data-quality-last-run-v1",String(market?.updatedAt||""));renderDataHealth();});
  if(exportBtn)exportBtn.addEventListener("click",()=>{
   const selected=window.__dataHealthFilter||"all";
   const list=(market?.instruments||[]).map(x=>{
