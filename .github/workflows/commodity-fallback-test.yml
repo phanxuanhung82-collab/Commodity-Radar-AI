@@ -1,0 +1,20 @@
+name: Commodity Radar Fallback Regression
+
+on:
+  push:
+    branches:
+      - recovery/next140-root-fixes
+  pull_request:
+    branches:
+      - recovery/next140-root-fixes
+
+jobs:
+  fallback-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Test CSV failure and Yahoo fallback
+        run: node tests/radar-fallback.test.js
